@@ -1,0 +1,36 @@
+[lint]
+plugins = [
+  "eslint",
+  "typescript",
+  "unicorn",
+  "oxc",
+  "import",
+  "promise",
+  { name = "jsdoc-js", specifier = "eslint-plugin-jsdoc" },
+]
+typeAware = true
+ignorePatterns = ["dist"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "error"
+
+[lint.rules]
+# The rule is about windows and frames. Workers have no target origin.
+"unicorn/require-post-message-target-origin" = "off"
+# libvpx has a function whose name ends in an underscore.
+"no-underscore-dangle" = "off"
+# Everything a module exports says what it is for.
+"jsdoc-js/require-jsdoc" = [
+  "error",
+  { publicOnly = true, enableFixer = false, require = { FunctionDeclaration = true, ClassDeclaration = true, MethodDefinition = true }, contexts = ["TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSEnumDeclaration", "ExportNamedDeclaration > VariableDeclaration"] },
+]
+
+[fmt]
+printWidth = 100
+semi = false
+bracketSameLine = true
+sortImports = true
+sortPackageJson = true
+jsdoc = true
+ignorePatterns = ["dist", "mise.lock"]

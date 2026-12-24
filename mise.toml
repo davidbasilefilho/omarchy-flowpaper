@@ -1,0 +1,60 @@
+[tools]
+bun = "1.5"
+hk = "2"
+# Publishes the package. Bun packs it.
+npm = "12"
+
+[settings]
+# mise.lock records what the ranges above resolved to, as bun.lock does for package.json.
+lockfile = true
+# The one platform this program runs on, and the one CI uses.
+lockfile_platforms = ["linux-x64"]
+
+[tasks.check]
+description = "Type-check, and report what would stop the ahead-of-time compiler"
+run = ["bun check --no-script", "bun check --no-script --aot src/cli.ts"]
+
+[tasks.lint]
+description = "Lint, without fixing"
+run = "bun lint --no-script --max-warnings 0"
+
+[tasks."lint:fix"]
+description = "Lint and write fixes"
+run = "bun lint --no-script --fix"
+
+[tasks.fmt]
+description = "Format in place"
+run = "bun fmt --no-script"
+
+[tasks."fmt:check"]
+description = "Check formatting without writing"
+run = "bun fmt --no-script --check"
+
+[tasks.test]
+description = "Run the tests"
+run = "bun test --parallel"
+
+[tasks.build]
+description = "Compile the program ahead of time into dist/"
+run = "bun scripts/build.ts"
+
+[tasks.pack]
+description = "Compile the program and pack it for npm into dist/"
+depends = ["build"]
+run = "bun pm pack --destination dist"
+
+[tasks.sheet]
+description = "Paint the picture of every wallpaper that the README shows"
+run = "bun scripts/contact-sheet.ts docs/wallpapers.webp"
+
+[tasks.verify]
+description = "Run every read-only gate: check, lint, fmt:check and test"
+depends = ["check", "lint", "fmt:check", "test"]
+
+[tasks."bump:minor"]
+description = "Bump the minor version (0.X.Y to 0.(X+1).0)"
+run = "bun scripts/bump-version.ts minor"
+
+[tasks."bump:patch"]
+description = "Bump the patch version (0.X.Y to 0.X.(Y+1))"
+run = "bun scripts/bump-version.ts patch"
