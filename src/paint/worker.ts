@@ -1,6 +1,6 @@
 import type { SceneName, ThemeName } from "./catalog"
 import { gradient } from "./color"
-import { toRgb, toYuv } from "./pixels"
+import { type Output, rgb, toEightBits, yuv10 } from "./pixels"
 import { render } from "./raster"
 import { compose, type Moment } from "./scenes"
 import { style, type Styled } from "./themes"
@@ -12,7 +12,8 @@ export type Format = "rgb" | "yuv8" | "yuv10"
 
 /** What to paint. */
 export interface Subject {
-  theme: ThemeName
+  /** The theme whose own arrangement of colors to use, or nothing for a theme that has none. */
+  theme?: ThemeName
   scene: SceneName
   /** The theme's `colors.toml`. */
   palette: string
@@ -26,16 +27,10 @@ export interface Job extends Subject {
   formats: readonly Format[]
 }
 
-/** The painted picture in one format. */
-export type Picture = Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>
-
 const styles = new Map<string, Styled & { table: Float32Array }>()
 
-/** Kept between pictures: at 1440p it takes 44 MB. */
-let canvas = new Float32Array(0)
-
 function styleOf({ theme, scene, palette }: Subject) {
-  const key = `${theme}/${scene}`
+  const key = `${theme}/${scene}/${palette}`
   let found = styles.get(key)
   if (!found) {
     const styled = style(theme, scene, palette)
@@ -48,13 +43,17 @@ function styleOf({ theme, scene, palette }: Subject) {
 self.addEventListener("message", ({ data }: MessageEvent<Job>) => {
   const { scene, width, height, moment } = data
   const { look, table } = styleOf(data)
-  if (canvas.length !== width * height * 3) canvas = new Float32Array(width * height * 3)
-  const pixels = render(canvas, width, height, table, compose(scene, look, moment))
-  const pictures = data.formats.map((format) =>
-    format === "rgb"
-      ? toRgb(pixels, width, height)
-      : toYuv(pixels, width, height, format === "yuv10" ? 10 : 8),
-  )
+  const layers = compose(scene, look, moment)
+  const paint = (output: Output) => {
+    render(width, height, table, layers, output)
+    return output.picture
+  }
+  // The picture for the videos is painted once, in 10 bits, whatever they need.
+  const video = data.formats.some((format) => format !== "rgb") && paint(yuv10(width, height))
+  const pictures = data.formats.map((format) => {
+    if (!(video instanceof Uint16Array)) return paint(rgb(width, height))
+    return format === "yuv8" ? toEightBits(video, width) : video
+  })
   self.postMessage(
     pictures,
     pictures.map((picture) => picture.buffer),

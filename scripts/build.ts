@@ -16,7 +16,8 @@ const tag = await wallpapersTag()
 
 const compile = (outfile: string, aot: { aotRecordOrder?: boolean; aotOrder?: string }) =>
   Bun.build({
-    entrypoints: [join(root, "src", "cli.ts")],
+    // The worker paints the wallpapers of themes that only the person has.
+    entrypoints: [join(root, "src", "cli.ts"), join(root, "src", "paint", "worker.ts")],
     define: { "process.env.WALLPAPERS_TAG": JSON.stringify(tag) },
     // Nothing here runs code from a string, and saying so lets the compiler drop the interpreter.
     compile: { outfile, aot: true, trim: true, disallowCodeGenerationFromStrings: true, ...aot },

@@ -41,20 +41,27 @@ export function mix(a: RGB, b: RGB, t: number): RGB {
   return fromOklab([blend(0), blend(1), blend(2)])
 }
 
+/** How different two colors look: about 0.02 is just noticeable, and black and white are 1 apart. */
+export function difference(a: RGB, b: RGB): number {
+  const [from, to] = [toOklab(a), toOklab(b)]
+  return Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2])
+}
+
 /** Shift OKLab lightness, keeping the hue. */
 export function lift(c: RGB, amount: number): RGB {
   const [L, a, b] = toOklab(c)
   return fromOklab([Math.min(1, Math.max(0, L + amount)), a, b])
 }
 
-/** OKLab lightness, 0 to 1. */
-export const lightness = (c: RGB): number => toOklab(c)[0]
-
-/** Spreads a list of colors over `count` places, keeping its first and last. */
+/**
+ * Spreads a list of colors over `count` places, keeping its first and last. It mixes neighbors to
+ * fill more places, and leaves colors out to fill fewer.
+ */
 export function resample(colors: RGB[], count: number): RGB[] {
   return Array.from({ length: count }, (_, i) => {
-    const p = (i * (colors.length - 1)) / (count - 1),
-      k = Math.min(colors.length - 2, Math.floor(p))
+    const p = (i * (colors.length - 1)) / (count - 1)
+    if (count <= colors.length) return colors[Math.round(p)]!
+    const k = Math.min(colors.length - 2, Math.floor(p))
     return mix(colors[k]!, colors[k + 1]!, p - k)
   })
 }

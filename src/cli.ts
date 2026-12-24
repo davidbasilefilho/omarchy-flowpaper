@@ -4,16 +4,17 @@ import { parseArgs } from "node:util"
 import { version } from "../package.json"
 import { download, releaseUrl } from "./download"
 import { chooseCodec } from "./hardware"
-import { currentTheme, installedThemes, removeWallpapers, wallpaperFolder } from "./omarchy"
 import {
-  archiveOf,
-  type Codec,
-  isTheme,
-  type SceneName,
-  sceneNames,
-  type ThemeName,
-  themeNames,
-} from "./paint/catalog"
+  currentTheme,
+  installedThemes,
+  ownColors,
+  removeWallpapers,
+  wallpaperFolder,
+} from "./omarchy"
+import { archiveOf, type Codec, isTheme, type SceneName, sceneNames } from "./paint/catalog"
+import { createPool } from "./paint/pool"
+import { canEncode, makeWallpaper } from "./paint/wallpaper"
+import { save } from "./save"
 
 const HELP = `Animated wallpapers for every Omarchy theme.
 
@@ -24,12 +25,13 @@ Commands:
   remove    Delete the wallpapers this program installed
   list      Show the themes and the styles
 
-Without a theme, install and remove use the current one.
+Without a theme, install and remove use the current one. The wallpapers of a theme
+of your own are painted on this computer, in its colors.
 
 Options:
   --all             Use every installed theme
   --style <names>   Install only these styles, separated by commas
-  --codec <name>    av1 or vp9. The default is what your graphics card decodes
+  --codec <name>    av1 or vp9. The default is what your graphics card plays
   -h, --help        Show this help
   -v, --version     Show the version
 `
@@ -44,22 +46,24 @@ const isBadOption = (error: unknown): error is TypeError =>
   typeof error.code === "string" &&
   error.code.startsWith("ERR_PARSE_ARGS")
 
-function pickThemes(named: string[], all: boolean): ThemeName[] {
+function pickThemes(named: string[], all: boolean): string[] {
   if (all) return installedThemes()
   const current = currentTheme()
   const themes = named.length > 0 ? named : current ? [current] : []
   if (themes.length === 0) throw new UsageError("Name a theme, or use --all.")
-  return themes.map((theme) => {
-    if (isTheme(theme)) return theme
-    throw new UsageError(`No wallpapers for the theme "${theme}". See the list command.`)
-  })
+  const unknown = themes.find((theme) => !isTheme(theme) && !ownColors(theme))
+  if (unknown !== undefined)
+    throw new UsageError(
+      `No colors for the theme "${unknown}". See the list command. If the theme is yours, switch to it first.`,
+    )
+  return themes
 }
 
 function pickStyles(value: string | undefined): SceneName[] {
   if (value === undefined) return [...sceneNames]
   const names = value.split(",").map((name) => name.trim())
-  const styles = sceneNames.filter((scene) => names.includes(scene))
-  const unknown = names.find((name) => !sceneNames.some((scene) => scene === name))
+  const styles = sceneNames.filter((style) => names.includes(style))
+  const unknown = names.find((name) => !sceneNames.some((style) => style === name))
   if (unknown !== undefined)
     throw new UsageError(`No style "${unknown}". The styles are ${sceneNames.join(", ")}.`)
   return styles
@@ -71,16 +75,43 @@ function pickCodec(value: string | undefined): Codec {
   throw new UsageError(`No codec "${value}". Use av1 or vp9.`)
 }
 
-async function install(themes: ThemeName[], styles: SceneName[], codec: Codec) {
+/** Paints wallpapers on this computer, for a theme that only this computer has. */
+async function paint(theme: string, colors: string, styles: SceneName[], codec: Codec) {
+  if (!canEncode(codec))
+    throw new Error(
+      `Painting needs ${codec === "av1" ? "SVT-AV1 4 (the package svt-av1)" : "libvpx 1.17 (the package libvpx)"}`,
+    )
+  console.log(
+    `${theme} is a theme of your own, so its wallpapers are painted here. This takes a while.`,
+  )
+  const palette = await Bun.file(colors).text()
+  const pool = createPool()
+  try {
+    for (const [i, scene] of styles.entries()) {
+      const [files] = await makeWallpaper(pool, { scene, palette }, [codec])
+      for (const [name, data] of Object.entries(files!))
+        await save(wallpaperFolder(theme), name, data)
+      console.log(`${theme}: ${scene} (${i + 1} of ${styles.length})`)
+    }
+  } finally {
+    pool.close()
+  }
+}
+
+async function install(themes: string[], styles: SceneName[], codec: Codec) {
   for (const theme of themes) {
-    const url = `${releaseUrl()}/${archiveOf(theme, codec)}`
-    const bytes = await download(url, styles, wallpaperFolder(theme))
-    console.log(`${theme}: ${styles.join(", ")} (${(bytes / 1e6).toFixed(1)} MB)`)
+    const colors = ownColors(theme)
+    if (colors) await paint(theme, colors, styles, codec)
+    else if (isTheme(theme)) {
+      const url = `${releaseUrl()}/${archiveOf(theme, codec)}`
+      const bytes = await download(url, styles, wallpaperFolder(theme))
+      console.log(`${theme}: ${styles.join(", ")} (${(bytes / 1e6).toFixed(1)} MB)`)
+    }
   }
   console.log("Done. Pick one in Omarchy's background menu.")
 }
 
-async function remove(themes: ThemeName[]) {
+async function remove(themes: string[]) {
   let files = 0
   for (const theme of themes) files += await removeWallpapers(wallpaperFolder(theme))
   console.log(`Deleted ${files} files.`)
@@ -89,7 +120,12 @@ async function remove(themes: ThemeName[]) {
 function list() {
   const current = currentTheme()
   console.log(`Styles: ${sceneNames.join(", ")}\n\nThemes:`)
-  for (const theme of themeNames) console.log(`  ${theme}${theme === current ? " (current)" : ""}`)
+  for (const theme of installedThemes()) {
+    const notes = [theme === current && "current", ownColors(theme) && "painted here"].filter(
+      Boolean,
+    )
+    console.log(`  ${theme}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`)
+  }
 }
 
 async function main(): Promise<void> {

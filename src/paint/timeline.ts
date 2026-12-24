@@ -1,6 +1,6 @@
 import { INTRO_SECONDS, type Moment } from "./scenes"
 
-/** Pictures per second of the opening. */
+/** Pictures per second of the openings that are painted ahead of time. */
 export const INTRO_FPS = 60
 /** Pictures per second of the loop, whose motion is slow. */
 export const LOOP_FPS = 30

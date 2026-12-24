@@ -17,7 +17,7 @@ const archives: Record<string, Record<string, Uint8Array>> = {}
 for (const scene of sceneNames.filter((name) => styles.length === 0 || styles.includes(name))) {
   const start = performance.now()
   const files = await makeWallpaper(pool, { theme, scene, palette })
-  for (const codec of codecs) archives[codec] = { ...archives[codec], ...files[codec] }
+  for (const [i, codec] of codecs.entries()) archives[codec] = { ...archives[codec], ...files[i] }
   console.log(`${theme} ${scene} (${((performance.now() - start) / 1000).toFixed(0)} s)`)
 }
 pool.close()

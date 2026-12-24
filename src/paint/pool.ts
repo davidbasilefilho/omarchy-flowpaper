@@ -1,6 +1,7 @@
 import { availableParallelism } from "node:os"
 
-import type { Job, Picture } from "./worker"
+import type { Picture } from "./pixels"
+import type { Job } from "./worker"
 
 interface Task {
   job: Job

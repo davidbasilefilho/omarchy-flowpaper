@@ -1,7 +1,5 @@
-import { mkdir, rename } from "node:fs/promises"
-import { dirname, join } from "node:path"
-
 import { filesOf, type SceneName } from "./paint/catalog"
+import { save } from "./save"
 
 /** The page of the GitHub release that holds the wallpapers. The build writes its tag here. */
 export function releaseUrl(): string {
@@ -11,8 +9,8 @@ export function releaseUrl(): string {
 }
 
 /**
- * Downloads an archive of wallpapers and puts the chosen ones in a theme's folder. Each file gets
- * its name once it is complete, so Omarchy never sees half of one. Returns the bytes downloaded.
+ * Downloads an archive of wallpapers and puts the chosen ones in a theme's folder. Returns the
+ * bytes downloaded.
  */
 export async function download(url: string, styles: SceneName[], folder: string): Promise<number> {
   const response = await fetch(url)
@@ -24,10 +22,7 @@ export async function download(url: string, styles: SceneName[], folder: string)
     styles.flatMap(filesOf).map(async (name) => {
       const file = files.get(name)
       if (!file) throw new Error(`${url} has no ${name}`)
-      const path = join(folder, name)
-      await mkdir(dirname(path), { recursive: true })
-      await Bun.write(`${path}.part`, file)
-      await rename(`${path}.part`, path)
+      await save(folder, name, file)
     }),
   )
   return archive.length

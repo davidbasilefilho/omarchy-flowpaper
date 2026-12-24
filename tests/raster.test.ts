@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test"
 
 import { gradient } from "../src/paint/color"
-import { toRgb, toYuv } from "../src/paint/pixels"
-import { type Layer, render } from "../src/paint/raster"
+import { rgb, toEightBits, yuv10 } from "../src/paint/pixels"
+import type { Layer } from "../src/paint/raster"
+import { paintFloats, write } from "./canvas"
 
 const WIDTH = 160
 const HEIGHT = 80
@@ -30,8 +31,7 @@ const sheet = (curve: number[], over: Partial<Layer> = {}): Layer => ({
   rim: 0,
   ...over,
 })
-const paint = (layers: Layer[]) =>
-  render(new Float32Array(WIDTH * HEIGHT * 3), WIDTH, HEIGHT, BLACK, layers)
+const paint = (layers: Layer[]) => paintFloats(WIDTH, HEIGHT, BLACK, layers)
 const red = (pixels: Float32Array, x: number, y: number) => pixels[(y * WIDTH + x) * 3]!
 
 const SQUARE = [0.5, 0.25, 1.5, 0.25, 1.5, 0.75, 0.5, 0.75]
@@ -74,17 +74,19 @@ test("video samples stay in the limited range", () => {
     [255, 235],
   ] as const) {
     const pixels = new Float32Array(8 * 8 * 3).fill(value)
-    const ten = toYuv(pixels, 8, 8, 10)
+    const ten = write(yuv10(8, 8), pixels, 8, 8)
     expect(ten).toHaveLength(96)
     expect(ten[0]).toBeWithin(luma * 4 - 1, luma * 4 + 2)
     expect(ten[64]).toBe(512)
-    expect(toYuv(pixels, 8, 8, 8)[0]).toBeWithin(luma - 2, luma + 3)
+    const eight = toEightBits(ten, 8)
+    expect(eight[0]).toBeWithin(luma - 2, luma + 3)
+    expect(eight[64]).toBe(128)
   }
 })
 
 test("noise never wraps around at the ends of the range", () => {
   for (const value of [0, 255]) {
-    const pixels = toRgb(new Float32Array(16 * 16 * 3).fill(value), 16, 16)
+    const pixels = write(rgb(16, 16), new Float32Array(16 * 16 * 3).fill(value), 16, 16)
     for (const channel of pixels) expect(Math.abs(channel - value)).toBeLessThan(4)
   }
 })

@@ -35,15 +35,19 @@ export type ThemeName = (typeof themeNames)[number]
 export const isTheme = (name: string): name is ThemeName =>
   themeNames.some((theme) => theme === name)
 
-/** The styles, in alphabetical order. */
+/** The styles, in alphabetical order. Every theme has the same ones, and only the colors change. */
 export const sceneNames = [
   "bloom",
+  "canopy",
+  "canyon",
   "curves",
-  "dunes",
-  "orbits",
-  "ribbons",
-  "shell",
-  "silk",
+  "folds",
+  "petals",
+  "ribbon",
+  "river",
+  "slopes",
+  "wave",
+  "weave",
 ] as const
 
 /** The name of a style. */
@@ -56,10 +60,10 @@ export const codecs = ["av1", "vp9"] as const
 export type Codec = (typeof codecs)[number]
 
 /** The files of one wallpaper: the still, the opening and the loop, relative to a theme's folder. */
-export const filesOf = (scene: SceneName): [still: string, intro: string, loop: string] => [
-  `flowpaper-${scene}.webp`,
-  join("intros", `flowpaper-${scene}.mp4`),
-  join("loops", `flowpaper-${scene}.mp4`),
+export const filesOf = (name: SceneName): [still: string, intro: string, loop: string] => [
+  `flowpaper-${name}.webp`,
+  join("intros", `flowpaper-${name}.mp4`),
+  join("loops", `flowpaper-${name}.mp4`),
 ]
 
 /** The archive that holds every wallpaper of a theme in one video format. */

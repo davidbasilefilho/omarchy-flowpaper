@@ -26,7 +26,7 @@ const CONSTANT_QUALITY = 3
 const PACKET = { kind: 0, buffer: 8, length: 16 }
 /** Control numbers from vp8cx.h, each with the value used here. */
 const CONTROLS: [name: string, id: number, value: number][] = [
-  ["cpu-used", 13, 3],
+  ["cpu-used", 13, 5],
   ["alt-ref frames", 14, 1],
   ["quality", 25, 20],
   ["tile columns", 33, 4],
@@ -34,8 +34,8 @@ const CONTROLS: [name: string, id: number, value: number][] = [
   ["limited range", 51, 0],
   ["row threads", 55, 1],
 ]
-/** `VPX_DL_GOOD_QUALITY`, in microseconds. */
-const GOOD_QUALITY = 1_000_000n
+/** `VPX_DL_REALTIME`. On these pictures it is as sharp as the slow mode, at an eighth of the time. */
+const REALTIME = 1n
 
 const open = () =>
   dlopen(LIBRARY, {
@@ -113,14 +113,13 @@ export function vp9Encoder(format: VideoFormat): VideoEncoder {
       vpx.vpx_img_wrap(ptr(image), I420, width, height, 1, ptr(picture))
       check(
         "vpx_codec_encode",
-        vpx.vpx_codec_encode(ptr(context), ptr(image), sent, 1n, 0, GOOD_QUALITY),
+        vpx.vpx_codec_encode(ptr(context), ptr(image), sent, 1n, 0, REALTIME),
       )
       sent++
       drain()
     },
     finish() {
-      do
-        check("vpx_codec_encode", vpx.vpx_codec_encode(ptr(context), null, -1, 1n, 0, GOOD_QUALITY))
+      do check("vpx_codec_encode", vpx.vpx_codec_encode(ptr(context), null, -1, 1n, 0, REALTIME))
       while (drain())
       check("vpx_codec_destroy", vpx.vpx_codec_destroy(ptr(context)))
       if (samples.length !== sent) throw new Error(`VP9: ${samples.length} of ${sent} pictures`)
