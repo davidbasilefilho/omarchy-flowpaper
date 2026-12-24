@@ -1,14 +1,16 @@
 import type { SceneName, ThemeName } from "./catalog"
 import { gradient } from "./color"
-import { toRgb, toYuv } from "./pixels"
+import { type Output, rgb, yuv8, yuv10 } from "./pixels"
 import { render } from "./raster"
 import { compose, type Moment } from "./scenes"
 import { style, type Styled } from "./themes"
 
 declare const self: Worker
 
+const OUTPUTS = { rgb, yuv8, yuv10 }
+
 /** `rgb` for stills, `yuv8` and `yuv10` for video. */
-export type Format = "rgb" | "yuv8" | "yuv10"
+export type Format = keyof typeof OUTPUTS
 
 /** What to paint. */
 export interface Subject {
@@ -27,12 +29,9 @@ export interface Job extends Subject {
 }
 
 /** The painted picture in one format. */
-export type Picture = Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>
+export type Picture = Output["picture"]
 
 const styles = new Map<string, Styled & { table: Float32Array }>()
-
-/** Kept between pictures: at 1440p it takes 44 MB. */
-let canvas = new Float32Array(0)
 
 function styleOf({ theme, scene, palette }: Subject) {
   const key = `${theme}/${scene}`
@@ -48,13 +47,9 @@ function styleOf({ theme, scene, palette }: Subject) {
 self.addEventListener("message", ({ data }: MessageEvent<Job>) => {
   const { scene, width, height, moment } = data
   const { look, table } = styleOf(data)
-  if (canvas.length !== width * height * 3) canvas = new Float32Array(width * height * 3)
-  const pixels = render(canvas, width, height, table, compose(scene, look, moment))
-  const pictures = data.formats.map((format) =>
-    format === "rgb"
-      ? toRgb(pixels, width, height)
-      : toYuv(pixels, width, height, format === "yuv10" ? 10 : 8),
-  )
+  const outputs = data.formats.map((format) => OUTPUTS[format](width, height))
+  render(width, height, table, compose(scene, look, moment), outputs)
+  const pictures = outputs.map((output) => output.picture)
   self.postMessage(
     pictures,
     pictures.map((picture) => picture.buffer),

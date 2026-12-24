@@ -80,8 +80,8 @@ export function av1Encoder(format: VideoFormat): VideoEncoder {
     ["fps-num", fps],
     ["fps-denom", 1],
     ["input-depth", 10],
-    ["preset", 8],
-    ["crf", 20],
+    ["preset", Number(process.env.P ?? 8)],
+    ["crf", Number(process.env.Q ?? 20)],
     // One key frame: the loop only ever restarts from the beginning.
     ["keyint", -1],
     ["color-primaries", 1],

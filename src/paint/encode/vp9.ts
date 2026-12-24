@@ -26,16 +26,16 @@ const CONSTANT_QUALITY = 3
 const PACKET = { kind: 0, buffer: 8, length: 16 }
 /** Control numbers from vp8cx.h, each with the value used here. */
 const CONTROLS: [name: string, id: number, value: number][] = [
-  ["cpu-used", 13, 3],
+  ["cpu-used", 13, Number(process.env.P ?? 3)],
   ["alt-ref frames", 14, 1],
-  ["quality", 25, 20],
+  ["quality", 25, Number(process.env.Q ?? 20)],
   ["tile columns", 33, 4],
   ["BT.709", 46, 2],
   ["limited range", 51, 0],
   ["row threads", 55, 1],
 ]
 /** `VPX_DL_GOOD_QUALITY`, in microseconds. */
-const GOOD_QUALITY = 1_000_000n
+const GOOD_QUALITY = BigInt(process.env.D ?? 1_000_000)
 
 const open = () =>
   dlopen(LIBRARY, {
