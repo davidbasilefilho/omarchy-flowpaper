@@ -1,0 +1,127 @@
+name: Validation
+
+# Runs on pull requests, and dev.yml and stable.yml call it for pushes, so nothing is published
+# unvalidated. The rulesets of dev and main require the job names below: branch-model, check,
+# encoders and, for main, version.
+on:
+  # `edited` also covers a changed base branch or title, which branch-model must see again.
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Only a pull request run is cancelled by a newer one. dev.yml and stable.yml queue pushes.
+concurrency:
+  group: validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  branch-model:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A pull request squashes into one commit whose message is its title. The title arrives
+      # through the environment, never inside the script.
+      - name: Require a Conventional Commits title
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'
+          if [[ ! "$PR_TITLE" =~ $pattern ]]; then
+            echo '::error::Give the pull request a Conventional Commits title, for example "feat: add a style"; it becomes the squash commit message.'
+            exit 1
+          fi
+
+      - name: Require dev as the source of main
+        if: github.base_ref == 'main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$HEAD_REF" != dev || "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            echo '::error::Only dev of this repository may target main.'
+            exit 1
+          fi
+          current="$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq 'select(.protected) | .commit.sha')"
+          if [[ "$current" != "$HEAD_SHA" ]]; then
+            echo '::error::dev moved or is not protected.'
+            exit 1
+          fi
+
+  # A release must be newer than the one on main.
+  version:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version test reads main.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check the version
+        run: bun test tests/versioning.test.ts
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version test reads main.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Validate the Git hooks configuration
+        run: hk validate
+      - name: Verify
+        run: mise run verify
+
+  # Omarchy is Arch Linux, whose encoder libraries are newer than Ubuntu's. This job encodes and
+  # decodes real video, and paints a wallpaper with the compiled program.
+  encoders:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 15
+    steps:
+      - name: Install the encoders
+        run: pacman -Syu --noconfirm --needed ffmpeg git libvpx svt-av1 unzip
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Test the encoders
+        env:
+          # Makes a missing encoder a failure instead of a skipped test.
+          REQUIRE_ENCODERS: "1"
+        run: bun test tests/encode.test.ts
+      - name: Pack
+        run: mise run pack
+      - name: Paint a wallpaper with the packed program
+        run: |
+          tar -xzf dist/omarchy-flowpaper-*.tgz -C "$RUNNER_TEMP"
+          mkdir -p /usr/share/omarchy/themes/nord
+          bun -e 'import { paletteToml } from "./tests/palette"; console.log(paletteToml())' \
+            > /usr/share/omarchy/themes/nord/colors.toml
+          "$RUNNER_TEMP/package/dist/omarchy-flowpaper" install nord --style curves --codec av1
+          ffmpeg -v error -i "$HOME/.config/omarchy/backgrounds/nord/loops/flowpaper-curves.mp4" -f null -

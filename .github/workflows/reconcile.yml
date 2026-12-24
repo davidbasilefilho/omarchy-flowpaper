@@ -1,0 +1,70 @@
+name: Reconcile
+
+# After a squash merge into main, merges main back into dev, so that the next release does not
+# conflict with the one before. main only receives dev, so the merge changes no file.
+#
+# The push needs a GitHub App, because one made with the workflow token cannot pass the rules of dev.
+# docs/development.md has the setup.
+on:
+  push:
+    branches: [main]
+  # For a run by hand, once the App is set up.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    # Holds APP_CLIENT_ID and APP_PRIVATE_KEY, for runs on main only.
+    environment: reconcile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the App
+        env:
+          CONFIGURED: ${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$CONFIGURED" != true ]; then
+            echo '::error title=Reconcile is not set up::The reconcile environment has no APP_CLIENT_ID or APP_PRIVATE_KEY. docs/development.md has the setup.'
+            exit 1
+          fi
+      - name: Create the App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          # A push that brings a changed workflow file needs it.
+          permission-workflows: write
+      - name: Check out dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      - name: Merge main into dev
+        env:
+          APP: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo 'dev already holds main.'
+            exit 0
+          fi
+          # Only a main whose files dev already had can be merged without looking at them.
+          git log --format=%T HEAD > "$RUNNER_TEMP/trees"
+          if ! grep -qxF "$(git rev-parse 'origin/main^{tree}')" "$RUNNER_TEMP/trees"; then
+            echo '::error::main holds a change that never was on dev. Merge it into dev by hand.'
+            exit 1
+          fi
+          git config user.name "$APP[bot]"
+          git config user.email "$APP[bot]@users.noreply.github.com"
+          git merge -s ours --no-ff origin/main -m 'chore: merge main back into dev'
+          git push origin HEAD:dev
