@@ -3,6 +3,7 @@
 // there is no token. It ends without publishing when this version is already there with the same
 // content, and fails when the content is another one, because npm never replaces a version.
 import { appendFile } from "node:fs/promises"
+import { resolve } from "node:path"
 
 import { $ } from "bun"
 
@@ -29,7 +30,8 @@ if (found.ok) {
   const head = (await $`git ls-remote origin refs/heads/${branch}`.text()).slice(0, 40)
   const commit = (await $`git rev-parse HEAD`.text()).trim()
   if (head === commit) {
-    await $`npm publish ${file} --access public --tag ${tag}`
+    // npm takes a relative path such as dist/x.tgz for a GitHub repository.
+    await $`npm publish ${resolve(file)} --access public --tag ${tag}`
   } else {
     console.log(`::warning::${branch} is at ${head} now, so ${commit} is not published`)
     if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "superseded=true\n")
