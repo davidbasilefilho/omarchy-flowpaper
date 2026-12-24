@@ -1,0 +1,27 @@
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stage = true
+    stash = "git"
+    steps {
+      ["lint"] {
+        batch = true
+        glob = List("**/*.js", "**/*.ts")
+        fix = new Command { argv = List("mise", "run", "lint:fix", "{{files}}") }
+      }
+      ["fmt"] {
+        depends = "lint"
+        batch = true
+        glob = List("**/*.js", "**/*.ts", "**/*.json", "**/*.md", "**/*.toml", "**/*.yml")
+        fix = new Command { argv = List("mise", "run", "fmt", "{{files}}") }
+      }
+      ["check"] {
+        depends = "fmt"
+        glob = List("**/*.ts", "package.json", "tsconfig.json", "bun.lock")
+        check = new Command { argv = List("mise", "run", "check") }
+      }
+    }
+  }
+}

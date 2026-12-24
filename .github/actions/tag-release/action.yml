@@ -1,0 +1,49 @@
+name: Tag and release
+description: >-
+  Tags the commit being built with v<version> and creates a GitHub release that holds the packed
+  file in dist/. The version comes from the name of that file. Running it again on the same commit
+  only uploads the file again; a tag on another commit fails the job.
+
+inputs:
+  prerelease:
+    description: Whether this is a development release, which never becomes the latest one.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Create the tag and the release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PRERELEASE: ${{ inputs.prerelease }}
+      run: |
+        set -euo pipefail
+        package="$(echo dist/omarchy-flowpaper-*.tgz)"
+        version="${package#dist/omarchy-flowpaper-}"
+        version="${version%.tgz}"
+        if ! [[ "$version" =~ ^0\.[0-9]+\.[0-9]+(-dev\.[0-9.g-]+[0-9a-f]+)?$ ]]; then
+          echo "::error::$package has no version of the form 0.X.Y."
+          exit 1
+        fi
+        tag="v$version"
+
+        found="$(git ls-remote origin "refs/tags/$tag" | cut -f1)"
+        if [ -n "$found" ] && [ "$found" != "$GITHUB_SHA" ]; then
+          echo "::error::The tag $tag is already on $found. Bump the version."
+          exit 1
+        fi
+        if gh release view "$tag" > /dev/null 2>&1; then
+          gh release upload "$tag" "$package" --clobber
+          exit 0
+        fi
+
+        args=(--target "$GITHUB_SHA" --title "omarchy-flowpaper $version" --generate-notes)
+        if [ "$PRERELEASE" = true ]; then
+          args+=(--prerelease --latest=false)
+        else
+          # Left alone, GitHub starts the notes at the newest tag, which can be a development one.
+          previous="$(gh release list --exclude-pre-releases --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')"
+          if [ -n "$previous" ]; then args+=(--notes-start-tag "$previous"); fi
+        fi
+        gh release create "$tag" "$package" "${args[@]}"
