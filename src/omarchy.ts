@@ -3,12 +3,13 @@ import { rm } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import type { SceneName } from "./scenes"
-import { sceneNames, themeNames, THEMES } from "./themes"
-import { filesOf } from "./wallpaper"
+import { filesOf, sceneNames, type ThemeName, themeNames } from "./paint/catalog"
+
+/** Where Omarchy keeps the themes it ships. */
+const THEMES = "/usr/share/omarchy/themes"
 
 /** Where Omarchy looks for a person's own wallpapers, in one folder per theme. */
-export const wallpaperFolder = (theme: string, home: string = homedir()): string =>
+export const wallpaperFolder = (theme: ThemeName, home: string = homedir()): string =>
   join(home, ".config/omarchy/backgrounds", theme)
 
 /** The theme in use, or nothing when this is not an Omarchy desktop. */
@@ -17,15 +18,11 @@ export function currentTheme(home: string = homedir()): string | undefined {
   return existsSync(file) ? readFileSync(file, "utf8").trim() : undefined
 }
 
-/** The themes that have a design and are installed. */
-export const installedThemes = (): string[] =>
-  themeNames.filter((theme) => existsSync(join(THEMES, theme, "colors.toml")))
+/** The installed themes that have wallpapers. */
+export const installedThemes = (): ThemeName[] =>
+  themeNames.filter((theme) => existsSync(join(THEMES, theme)))
 
-/** Whether all the files of a wallpaper are in a theme's folder. */
-export const isInstalled = (folder: string, scene: SceneName): boolean =>
-  filesOf(scene).every((file) => existsSync(join(folder, file)))
-
-/** Deletes the wallpapers this program made from a theme's folder, and nothing else. */
+/** Deletes the wallpapers this program put in a theme's folder, and nothing else. */
 export async function removeWallpapers(folder: string): Promise<number> {
   const files = sceneNames
     .flatMap(filesOf)

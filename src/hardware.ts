@@ -1,12 +1,7 @@
 import { dlopen, ptr } from "bun:ffi"
 import { closeSync, openSync, readdirSync } from "node:fs"
 
-import { av1Encoder, hasAv1Encoder } from "./av1"
-import type { VideoEncoder, VideoFormat } from "./native"
-import { hasVp9Encoder, vp9Encoder } from "./vp9"
-
-/** A video format the wallpapers can use. */
-export type Codec = "av1" | "vp9"
+import { type Codec, codecs } from "./paint/catalog"
 
 /** `VAProfileVP9Profile0` and `VAProfileAV1Profile0` in va.h. */
 const PROFILES: Record<Codec, number> = { vp9: 19, av1: 32 }
@@ -42,7 +37,7 @@ function profiles(device: string): Int32Array {
 }
 
 /** Whether a graphics card in this computer decodes the format, so playing it costs next to nothing. */
-export function decodesInHardware(codec: Codec): boolean {
+function decodesInHardware(codec: Codec): boolean {
   try {
     return readdirSync(DEVICES)
       .filter((name) => name.startsWith("renderD"))
@@ -52,22 +47,6 @@ export function decodesInHardware(codec: Codec): boolean {
   }
 }
 
-/** Picks AV1, or VP9 when only VP9 decodes in hardware or the AV1 encoder is missing. */
-export function chooseCodec(
-  can: { encode: (codec: Codec) => boolean; decode: (codec: Codec) => boolean } = {
-    encode: (codec) => (codec === "av1" ? hasAv1Encoder() : hasVp9Encoder()),
-    decode: decodesInHardware,
-  },
-): Codec {
-  const available = (["av1", "vp9"] as const).filter((codec) => can.encode(codec))
-  const codec = available.find((name) => can.decode(name)) ?? available[0]
-  if (!codec)
-    throw new Error(
-      "No video encoder found. Install svt-av1 4 or libvpx 1.17, which come with ffmpeg on Omarchy.",
-    )
-  return codec
-}
-
-/** Starts a video in the given format. */
-export const encoderFor = (codec: Codec, format: VideoFormat): VideoEncoder =>
-  codec === "av1" ? av1Encoder(format) : vp9Encoder(format)
+/** Picks the best format that the graphics card decodes, or AV1 when it decodes none. */
+export const chooseCodec = (decodes: (codec: Codec) => boolean = decodesInHardware): Codec =>
+  codecs.find((codec) => decodes(codec)) ?? "av1"

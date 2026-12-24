@@ -4,12 +4,12 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { inflateSync } from "node:zlib"
 
-import { hasAv1Encoder } from "../src/encode/av1"
-import { chooseCodec, type Codec, encoderFor } from "../src/encode/codec"
-import { webp } from "../src/encode/image"
-import { mp4 } from "../src/encode/mp4"
-import { hasVp9Encoder } from "../src/encode/vp9"
-import { toYuv } from "../src/pixels"
+import { type Codec, codecs } from "../src/paint/catalog"
+import { av1Encoder, hasAv1Encoder } from "../src/paint/encode/av1"
+import { webp } from "../src/paint/encode/image"
+import { mp4 } from "../src/paint/encode/mp4"
+import { hasVp9Encoder, vp9Encoder } from "../src/paint/encode/vp9"
+import { toYuv } from "../src/paint/pixels"
 
 const WIDTH = 256
 const HEIGHT = 144
@@ -24,7 +24,11 @@ const picture = (frame: number) => {
 }
 
 const encode = (codec: Codec) => {
-  const encoder = encoderFor(codec, { width: WIDTH, height: HEIGHT, fps: 30 })
+  const encoder = (codec === "av1" ? av1Encoder : vp9Encoder)({
+    width: WIDTH,
+    height: HEIGHT,
+    fps: 30,
+  })
   for (let i = 0; i < FRAMES; i++)
     encoder.add(toYuv(picture(i), WIDTH, HEIGHT, codec === "av1" ? 10 : 8))
   return encoder.finish()
@@ -38,7 +42,7 @@ const available: Record<Codec, boolean> = {
 }
 const canDecode = required || (Bun.which("ffmpeg") !== null && Bun.which("ffprobe") !== null)
 
-for (const codec of ["av1", "vp9"] as const) {
+for (const codec of codecs) {
   test.skipIf(!available[codec])(`${codec} gives one sample per picture`, () => {
     const { samples } = encode(codec)
     expect(samples).toHaveLength(FRAMES)
@@ -107,27 +111,13 @@ for (const codec of ["av1", "vp9"] as const) {
 
 test("the wrong sample size is refused", () => {
   if (available.av1)
-    expect(() =>
-      encoderFor("av1", { width: 64, height: 64, fps: 30 }).add(new Uint8Array(1)),
-    ).toThrow("10-bit")
+    expect(() => av1Encoder({ width: 64, height: 64, fps: 30 }).add(new Uint8Array(1))).toThrow(
+      "10-bit",
+    )
   if (available.vp9)
-    expect(() =>
-      encoderFor("vp9", { width: 64, height: 64, fps: 30 }).add(new Uint16Array(1)),
-    ).toThrow("8-bit")
-})
-
-const pick = (encodes: Codec[], decodes: Codec[]) =>
-  chooseCodec({
-    encode: (codec) => encodes.includes(codec),
-    decode: (codec) => decodes.includes(codec),
-  })
-
-test("AV1 comes first, and VP9 takes over when the computer needs it", () => {
-  expect(pick(["av1", "vp9"], ["av1", "vp9"])).toBe("av1")
-  expect(pick(["av1", "vp9"], ["vp9"])).toBe("vp9")
-  expect(pick(["av1", "vp9"], [])).toBe("av1")
-  expect(pick(["vp9"], ["av1", "vp9"])).toBe("vp9")
-  expect(() => pick([], ["av1"])).toThrow("No video encoder")
+    expect(() => vp9Encoder({ width: 64, height: 64, fps: 30 }).add(new Uint16Array(1))).toThrow(
+      "8-bit",
+    )
 })
 
 test("a video needs a picture", () => {

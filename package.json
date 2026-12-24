@@ -1,7 +1,7 @@
 {
   "name": "omarchy-flowpaper",
   "version": "0.1.0",
-  "description": "Animated wallpapers for every Omarchy theme, painted on your computer.",
+  "description": "Animated wallpapers for every Omarchy theme.",
   "keywords": [
     "animated-wallpaper",
     "av1",
@@ -42,7 +42,7 @@
   "type": "module",
   "scripts": {
     "build": "mise run build",
-    "dev": "bun src/cli.ts",
+    "dev": "WALLPAPERS_TAG=$(bun scripts/wallpapers-tag.ts) bun src/cli.ts",
     "prepare": "bun scripts/prepare.ts",
     "test": "mise run test",
     "verify": "mise run verify"

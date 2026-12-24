@@ -3,8 +3,8 @@ import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { currentTheme, isInstalled, removeWallpapers, wallpaperFolder } from "../src/omarchy"
-import { filesOf } from "../src/wallpaper"
+import { currentTheme, removeWallpapers, wallpaperFolder } from "../src/omarchy"
+import { filesOf } from "../src/paint/catalog"
 
 let home = ""
 beforeEach(async () => {
@@ -23,10 +23,7 @@ test("removing deletes this program's files and nothing else", async () => {
   await Promise.all(filesOf("bloom").map((file) => Bun.write(join(folder, file), "x")))
   await Bun.write(join(folder, "photo.webp"), "mine")
   await Bun.write(join(folder, "flowpaper-mine.webp"), "mine too")
-  expect(isInstalled(folder, "bloom")).toBe(true)
-  expect(isInstalled(folder, "silk")).toBe(false)
   expect(await removeWallpapers(folder)).toBe(3)
-  expect(isInstalled(folder, "bloom")).toBe(false)
   const left = await readdir(folder)
   expect(left.toSorted()).toEqual(["flowpaper-mine.webp", "intros", "loops", "photo.webp"])
 })

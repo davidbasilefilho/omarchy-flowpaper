@@ -92,9 +92,11 @@ jobs:
         run: hk validate
       - name: Verify
         run: mise run verify
+      - name: Compile
+        run: mise run build
 
-  # Omarchy is Arch Linux, whose encoder libraries are newer than Ubuntu's. This job encodes and
-  # decodes real video, and paints a wallpaper with the compiled program.
+  # The wallpapers are painted on Arch Linux, whose encoder libraries are newer than Ubuntu's. This
+  # job encodes and decodes real video, and paints one wallpaper the way wallpapers.yml does.
   encoders:
     runs-on: ubuntu-latest
     container: archlinux:latest
@@ -115,13 +117,8 @@ jobs:
           # Makes a missing encoder a failure instead of a skipped test.
           REQUIRE_ENCODERS: "1"
         run: bun test tests/encode.test.ts
-      - name: Pack
-        run: mise run pack
-      - name: Paint a wallpaper with the packed program
+      - name: Paint a wallpaper
         run: |
-          tar -xzf dist/omarchy-flowpaper-*.tgz -C "$RUNNER_TEMP"
-          mkdir -p /usr/share/omarchy/themes/nord
-          bun -e 'import { paletteToml } from "./tests/palette"; console.log(paletteToml())' \
-            > /usr/share/omarchy/themes/nord/colors.toml
-          "$RUNNER_TEMP/package/dist/omarchy-flowpaper" install nord --style curves --codec av1
-          ffmpeg -v error -i "$HOME/.config/omarchy/backgrounds/nord/loops/flowpaper-curves.mp4" -f null -
+          bun scripts/paint.ts nord painted curves
+          tar -xf painted/nord-av1.tar -C painted loops/flowpaper-curves.mp4
+          ffmpeg -v error -xerror -i painted/loops/flowpaper-curves.mp4 -f null -

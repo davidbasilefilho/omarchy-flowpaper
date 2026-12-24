@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 
-import { gradient } from "../src/color"
-import { toRgb, toYuv } from "../src/pixels"
-import { type Layer, render } from "../src/raster"
+import { gradient } from "../src/paint/color"
+import { toRgb, toYuv } from "../src/paint/pixels"
+import { type Layer, render } from "../src/paint/raster"
 
 const WIDTH = 160
 const HEIGHT = 80

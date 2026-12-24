@@ -1,3 +1,4 @@
+import type { SceneName } from "./catalog"
 import { gradient, lift, mix, type RGB } from "./color"
 import type { Layer } from "./raster"
 
@@ -155,8 +156,6 @@ function sheet(look: Look, i: number, curve: Float64Array, over: Options = {}): 
   }
 }
 
-/** The name of a composition. */
-export type SceneName = "bloom" | "curves" | "dunes" | "orbits" | "ribbons" | "shell" | "silk"
 /** Lays out the sheets of a composition at one moment. */
 export type Scene = (look: Look, m: Moment) => Layer[]
 

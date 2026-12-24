@@ -18,9 +18,17 @@ jobs:
   validation:
     uses: ./.github/workflows/validation.yml
 
-  publish:
+  wallpapers:
     needs: validation
     if: github.ref_protected
+    uses: ./.github/workflows/wallpapers.yml
+    permissions:
+      contents: write
+
+  publish:
+    needs: wallpapers
+    # Written out because the jobs inside wallpapers.yml are skipped when nothing changed.
+    if: ${{ !cancelled() && needs.wallpapers.result == 'success' && github.ref_protected }}
     environment: npm-dev
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,7 +63,7 @@ jobs:
 
   release:
     needs: publish
-    if: needs.publish.outputs.superseded != 'true'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.superseded != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

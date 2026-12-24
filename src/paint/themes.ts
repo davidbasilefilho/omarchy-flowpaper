@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs"
-
+import { type SceneName, sceneNames, type ThemeName, themeNames } from "./catalog"
 import { hex, lift, lightness, mix, resample, type RGB } from "./color"
-import { type Look, type SceneName, scenes } from "./scenes"
+import type { Look } from "./scenes"
 
 type Palette = Record<string, RGB>
 interface Design {
@@ -18,7 +17,7 @@ const m = mix
 /** A color sunk into the background by `t`. */
 const sink = (p: Palette, name: string, t: number) => mix(p[name]!, p.background!, t)
 
-const designs: Record<string, Design> = {
+const designs: Record<ThemeName, Design> = {
   afterglow: {
     favorite: "orbits",
     seed: 2,
@@ -373,14 +372,8 @@ function withoutDarkEnd(ramp: RGB[]): RGB[] {
   return ramp.slice(0, last + 1)
 }
 
-/** Where Omarchy keeps the themes it ships. */
-export const THEMES = "/usr/share/omarchy/themes"
-
-/** The themes with a design, in alphabetical order. */
-export const themeNames: string[] = Object.keys(designs).toSorted()
-
-/** The scenes, in alphabetical order. */
-export const sceneNames: SceneName[] = [...scenes.keys()]
+/** The commit of Omarchy whose theme colors the wallpapers use. */
+const OMARCHY = "6d6c25dff3ee0cb4a2056ecf52fbc9955eaf4b57"
 
 /** A theme's colors, arranged for one scene. */
 export interface Styled {
@@ -399,10 +392,8 @@ export function parsePalette(toml: string): { light: boolean; colors: Record<str
 }
 
 /** Arranges a theme's colors for a scene. */
-export function style(theme: string, scene: SceneName, toml: string): Styled {
+export function style(theme: ThemeName, scene: SceneName, toml: string): Styled {
   const design = designs[theme]
-  if (!design)
-    throw new Error(`No design for the theme "${theme}". Known: ${themeNames.join(", ")}`)
   const { light, colors: p } = parsePalette(toml)
   const own = design.favorite === scene
   const whole = design.sheets(p)
@@ -425,6 +416,10 @@ export function style(theme: string, scene: SceneName, toml: string): Styled {
   }
 }
 
-/** Arranges the colors of an installed theme for a scene. */
-export const loadTheme = (theme: string, scene: SceneName): Styled =>
-  style(theme, scene, readFileSync(`${THEMES}/${theme}/colors.toml`, "utf8"))
+/** Downloads the `colors.toml` of a theme from Omarchy's repository. */
+export async function downloadPalette(theme: ThemeName): Promise<string> {
+  const url = `https://raw.githubusercontent.com/omacom/omarchy/${OMARCHY}/themes/${theme}/colors.toml`
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  return response.text()
+}

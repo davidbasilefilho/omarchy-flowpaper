@@ -5,7 +5,7 @@ Install [mise](https://mise.jdx.dev), then:
 ```sh
 mise install               # Bun, hk and npm, at the versions of mise.lock
 bun install                # dependencies, and the git hooks
-bun run dev install nord   # run from the source
+bun run dev install nord   # run the installer from the source
 mise run verify            # type-check, lint, format check and tests
 mise run build             # compile to dist/omarchy-flowpaper
 ```
@@ -14,19 +14,29 @@ The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit ho
 
 ## Where things are
 
-| Path               | What it does                                                  |
-| ------------------ | ------------------------------------------------------------- |
-| `src/scenes.ts`    | The seven styles: shapes and how they move                    |
-| `src/themes.ts`    | The colors of each theme, on top of Omarchy's `colors.toml`   |
-| `src/raster.ts`    | Paints shapes with shadows and light                          |
-| `src/worker.ts`    | Paints frames in a thread; `src/pool.ts` shares the work      |
-| `src/encode/`      | AV1, VP9, the MP4 file and the still image                    |
-| `src/wallpaper.ts` | Makes the still, the transition and the loop of one wallpaper |
-| `src/omarchy.ts`   | Omarchy's folders                                             |
+The program that people install only downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub.
 
-To add a theme, add its design to `src/themes.ts`. To add a style, add it to `src/scenes.ts`. Then run `mise run sheet`, look at `docs/wallpapers.webp` and commit it.
+| Path                     | What it does                                                |
+| ------------------------ | ----------------------------------------------------------- |
+| `src/cli.ts`             | The commands                                                |
+| `src/download.ts`        | Downloads the wallpapers of a theme                         |
+| `src/hardware.ts`        | Asks the graphics card which video format it decodes        |
+| `src/omarchy.ts`         | Omarchy's folders                                           |
+| `src/paint/catalog.ts`   | The names of the themes, styles and files                   |
+| `src/paint/scenes.ts`    | The seven styles: shapes and how they move                  |
+| `src/paint/themes.ts`    | The colors of each theme, on top of Omarchy's `colors.toml` |
+| `src/paint/raster.ts`    | Paints shapes with shadows and light                        |
+| `src/paint/worker.ts`    | Paints in a thread; `pool.ts` shares the work               |
+| `src/paint/encode/`      | AV1, VP9, the MP4 file and the still image                  |
+| `src/paint/wallpaper.ts` | Makes the still, the opening and the loop of one wallpaper  |
 
-The compiled program paints fastest when the inner loops get numbers and typed arrays. An object passed to them makes it about twice as slow, and running from the source does not show it.
+To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To add a style, add its name to `catalog.ts` and its shapes to `scenes.ts`. Then run `mise run sheet`, look at `docs/wallpapers.webp` and commit it.
+
+## Painting
+
+`bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all seven.
+
+On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per theme, and puts the archives in a release named after the content of `src/paint/`, such as `wallpapers-1a2b3c4d5e6f`. If that release exists, it paints nothing. The program has the name of its release built in, so keep the old ones: earlier versions still download from them.
 
 ## Branches and versions
 

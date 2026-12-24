@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test"
 
-import { gradient, lightness } from "../src/color"
-import { render } from "../src/raster"
-import { compose } from "../src/scenes"
-import { sceneNames, style, themeNames } from "../src/themes"
-import { introMoments, LOOP_SECONDS, loopMoments, SETTLED } from "../src/timeline"
+import { sceneNames, themeNames } from "../src/paint/catalog"
+import { gradient, lightness } from "../src/paint/color"
+import { render } from "../src/paint/raster"
+import { compose } from "../src/paint/scenes"
+import { style } from "../src/paint/themes"
+import { introMoments, LOOP_SECONDS, loopMoments, SETTLED } from "../src/paint/timeline"
 import { paletteToml } from "./palette"
 
 const paint = (scene: (typeof sceneNames)[number], moment = SETTLED) => {
@@ -18,7 +19,8 @@ const difference = (a: Float32Array, b: Float32Array) =>
 
 test("every theme has colors for every scene", () => {
   expect(themeNames).toHaveLength(24)
-  expect(sceneNames).toEqual(["bloom", "curves", "dunes", "orbits", "ribbons", "shell", "silk"])
+  expect([...themeNames]).toEqual(themeNames.toSorted())
+  expect(sceneNames).toHaveLength(7)
   for (const theme of themeNames) {
     for (const scene of sceneNames) {
       const { look } = style(theme, scene, paletteToml())
@@ -34,10 +36,6 @@ test("a ramp that ends in the dark keeps its bright center in the scenes that ha
   const dunes = style("gruvbox", "dunes", paletteToml()).look.sheets
   const bloom = style("gruvbox", "bloom", paletteToml()).look.sheets
   expect(lightness(bloom.at(-1)!)).toBeGreaterThan(lightness(dunes.at(-1)!) + 0.1)
-})
-
-test("an unknown theme is refused", () => {
-  expect(() => style("missing", "bloom", paletteToml())).toThrow("No design")
 })
 
 test("every scene paints the whole canvas with colors in range", () => {
