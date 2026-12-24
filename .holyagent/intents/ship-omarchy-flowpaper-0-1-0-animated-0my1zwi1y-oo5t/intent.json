@@ -1,0 +1,58 @@
+{
+  "id": "intent-0my1zwi1y-oo5t",
+  "slug": "ship-omarchy-flowpaper-0-1-0-animated",
+  "objective": "Ship omarchy-flowpaper 0.1.0: animated wallpapers (a still, an opening and a smooth loop) for every Omarchy theme and for the user's own themes, painted in TypeScript on Bun, installed with npx or bunx.",
+  "requirements": [
+    "Style: abstract sheets inspired by the original Ristretto wallpaper (Color Curves) and by macOS wallpapers since Monterey, in layout only: no Liquid Glass tubes or glass. The same movement and the same opening in every style. No mirrored variants.",
+    "Shadows stay, faint (SHADOW = 0.045). Where sheets cross, the one below shows through as in the original, in every style. The curves style fills the left side too.",
+    "Rendering happens on the user's computer with a cache, at the refresh rate of the screen; CI only does work that makes that lighter. AV1 first, VP9 where the machine cannot decode AV1.",
+    "Switching the Omarchy theme keeps the flowpaper layout that was in use.",
+    "Every new version updates all default Omarchy themes and those on the machine used for development. Custom user themes work.",
+    "No system ffmpeg in the product (tests may use one). Bun 1.5 through mise, hk hooks, bun check, lint and fmt, JSDoc on what is public, Bun AOT, npm through trusted publishing, CI on linux x64 only, pipeline like holyagent's without its PR environment and tag. npx and bunx come first in the README. Apache 2.0.",
+    "Merging to dev and to main is authorized by the owner when CI is green. Never force-push, never delete branches, never edit /usr/share/omarchy.",
+    "While developing, do not switch the desktop's wallpaper or play openings on the owner's screen unless asked, and do not leave long renders running."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.1.0",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "nossa tá muito claro eu acho / anota que é pra arrumar isso depois",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "deixa tudo consistente",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "consegue fazer um hillclimb pra melhorar e deixar mais leve",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "quando eu muda o tema não vai pro mesmo layout que eu tava usando na outra se eu tava usando um layout do flowpaper",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "vai renderizar no pc do usuário né não no CI",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 5,
+    "assumptions": [
+      "'Too light' was said of bloom in Nord on 2026-12-24, after the sheets became see-through: the front petals are nearly white and light sheets cover most of the picture. Curves in Nord uses the same light front colors, so judge every dark theme, not only bloom.",
+      "This record was first written on 2026-12-24 at the end of the first session; what is before that date was rebuilt from the repository and from that session."
+    ]
+  },
+  "createdAt": "2026-12-24T20:09:38.662Z"
+}
