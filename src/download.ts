@@ -1,4 +1,5 @@
 import { filesOf, type SceneName } from "./paint/catalog"
+import { get } from "./paint/get"
 import { save } from "./save"
 
 /**
@@ -20,9 +21,7 @@ export const releaseUrl = (): string =>
  * bytes downloaded.
  */
 export async function download(url: string, styles: SceneName[], folder: string): Promise<number> {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-  const archive = await response.bytes()
+  const archive = await (await get(url)).bytes()
   const files = await new Bun.Archive(archive).files()
   // Only names this program knows are written, whatever the archive holds.
   await Promise.all(

@@ -1,5 +1,6 @@
 import type { SceneName, ThemeName } from "./catalog"
 import { difference, dim, hex, lift, mix, resample, type RGB } from "./color"
+import { get } from "./get"
 import { colorsOf, type Look } from "./scenes"
 
 type Palette = Record<string, RGB>
@@ -337,7 +338,5 @@ export function style(theme: ThemeName | undefined, scene: SceneName, toml: stri
 /** Downloads the `colors.toml` of a theme from Omarchy's repository. */
 export async function downloadPalette(theme: ThemeName): Promise<string> {
   const url = `https://raw.githubusercontent.com/omacom/omarchy/${OMARCHY}/themes/${theme}/colors.toml`
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-  return response.text()
+  return (await get(url)).text()
 }
