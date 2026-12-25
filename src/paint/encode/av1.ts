@@ -91,6 +91,7 @@ export function av1Encoder(format: VideoFormat): VideoEncoder {
     ["matrix-coefficients", 1],
     ["color-range", 0],
   ]
+  for (const pair of (process.env.AV1 ?? '').split(':').filter(Boolean)) { const [n, v] = pair.split('=') as [string, string]; const f = settings.find((x) => x[0] === n); if (f) f[1] = Number(v); else settings.push([n, Number(v)]) }
   for (const [name, value] of settings) {
     const status = svt.svt_av1_enc_parse_parameter(
       ptr(configuration),
