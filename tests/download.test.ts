@@ -12,10 +12,15 @@ const packed = await new Bun.Archive({
   ...Object.fromEntries(filesOf("wave").map((name) => [name, `wave ${name}`])),
   "../outside.webp": "not ours",
 }).bytes()
+let busy = true
 const server = Bun.serve({
   port: 0,
-  fetch: ({ url }) =>
-    url.endsWith("nord-av1.tar") ? new Response(packed) : new Response("no", { status: 404 }),
+  fetch({ url }) {
+    if (!url.endsWith("nord-av1.tar")) return new Response("no", { status: 404 })
+    if (!busy) return new Response(packed)
+    busy = false
+    return new Response("later", { status: 503 })
+  },
 })
 const url = `${server.url.href}${archiveOf("nord", "av1")}`
 
@@ -28,7 +33,7 @@ afterAll(async () => {
   await rm(folder, { recursive: true })
 })
 
-test("only the chosen styles reach the folder", async () => {
+test("only the chosen styles reach the folder, also when the server is busy at first", async () => {
   const theme = join(folder, "nord")
   expect(await download(url, ["folds"], theme)).toBe(packed.length)
   const files = await readdir(folder, { recursive: true, withFileTypes: true })
