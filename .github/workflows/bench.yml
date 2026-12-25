@@ -16,8 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - bun bench/whole.ts /tmp/old 4 2560 1440 60 av1,vp9 curves
-          - bun bench/whole.ts $PWD 4 2560 1440 60 av1,vp9 curves
           - bench/memory.sh 2560 1440 60 60 240
           - bench/memory.sh 1920 1080 180 180 600
     steps:

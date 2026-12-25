@@ -296,18 +296,27 @@ function insideGrid(
   scale: number,
 ): void {
   const points = curve.length / 2
-  for (let row = 0; row < rows; row++) {
-    const y = row * CELL + 1e-3
-    const hits: { x: number; turn: number }[] = []
-    for (let i = 0; i < points; i++) {
-      const j = (i + 1) % points
-      const y0 = curve[i * 2 + 1]! * scale
-      const y1 = curve[j * 2 + 1]! * scale
-      if (y0 <= y === y1 <= y) continue
-      const x0 = curve[i * 2]! * scale
-      const x1 = curve[j * 2]! * scale
-      hits.push({ x: x0 + ((y - y0) / (y1 - y0)) * (x1 - x0), turn: y1 > y0 ? 1 : -1 })
+  /** Lines of corners lie this far below the cells, so that they pass through no point of the curve. */
+  const BELOW = 1e-3
+  const crossings: { x: number; turn: number }[][] = Array.from({ length: rows }, () => [])
+  for (let i = 0; i < points; i++) {
+    const j = i + 1 === points ? 0 : i + 1
+    const y0 = curve[i * 2 + 1]! * scale
+    const y1 = curve[j * 2 + 1]! * scale
+    if (y0 === y1) continue
+    const x0 = curve[i * 2]! * scale
+    const x1 = curve[j * 2]! * scale
+    const first = Math.max(0, Math.ceil((Math.min(y0, y1) - BELOW) / CELL))
+    const last = Math.min(rows, Math.ceil((Math.max(y0, y1) - BELOW) / CELL))
+    for (let row = first; row < last; row++) {
+      const y = row * CELL + BELOW
+      crossings[row]!.push({
+        x: x0 + ((y - y0) / (y1 - y0)) * (x1 - x0),
+        turn: y1 > y0 ? 1 : -1,
+      })
     }
+  }
+  for (const [row, hits] of crossings.entries()) {
     hits.sort((a, b) => a.x - b.x)
     let next = 0
     let winding = 0
