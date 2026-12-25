@@ -14,27 +14,31 @@ The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit ho
 
 ## Where things are
 
-The program that people install only downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub.
+The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for two things: the openings on screens faster than 60 Hz, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
 
 | Path                     | What it does                                                |
 | ------------------------ | ----------------------------------------------------------- |
 | `src/cli.ts`             | The commands                                                |
 | `src/download.ts`        | Downloads the wallpapers of a theme                         |
-| `src/hardware.ts`        | Asks the graphics card which video format it decodes        |
-| `src/omarchy.ts`         | Omarchy's folders                                           |
+| `src/painting.ts`        | Paints on the person's computer                             |
+| `src/cache.ts`           | Keeps what was painted there                                |
+| `src/layout.ts`          | Keeps the style when the theme changes                      |
+| `src/hardware.ts`        | What the graphics card plays, the screens and the processor |
+| `src/omarchy.ts`         | Omarchy's folders, and the person's own themes              |
 | `src/paint/catalog.ts`   | The names of the themes, styles and files                   |
-| `src/paint/scenes.ts`    | The seven styles: shapes and how they move                  |
+| `src/paint/scenes.ts`    | The eleven styles: shapes and how they move                 |
 | `src/paint/themes.ts`    | The colors of each theme, on top of Omarchy's `colors.toml` |
 | `src/paint/raster.ts`    | Paints shapes with shadows and light                        |
+| `src/paint/pixels.ts`    | Turns painted colors into the pixels of a still or a video  |
 | `src/paint/worker.ts`    | Paints in a thread; `pool.ts` shares the work               |
 | `src/paint/encode/`      | AV1, VP9, the MP4 file and the still image                  |
 | `src/paint/wallpaper.ts` | Makes the still, the opening and the loop of one wallpaper  |
 
-To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To add a style, add its name to `catalog.ts` and its shapes to `scenes.ts`. Then run `mise run sheet`, look at `docs/wallpapers.webp` and commit it.
+To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To add a style, add its name to `catalog.ts` and its shapes to `scenes.ts`. Every style moves the same way, so a shape is only the points its edge follows and the side it lies on. Then run `mise run sheet`, look at `docs/wallpapers.webp` and commit it.
 
 ## Painting
 
-`bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all seven.
+`bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all eleven.
 
 On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per theme, and puts the archives in a release named after the content of `src/paint/`, such as `wallpapers-1a2b3c4d5e6f`. If that release exists, it paints nothing. The program has the name of its release built in, so keep the old ones: earlier versions still download from them.
 
@@ -45,6 +49,8 @@ On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per th
 Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a pull request title is a [Conventional Commit](https://www.conventionalcommits.org).
 
 Branches are named `release/<version>/<type>/<change>`, and the one that sets the version is `release/<version>/version`. Versions stay at `0.Y.Z`. The version on `dev` must be higher than the one on `main`: `mise run bump:minor` or `mise run bump:patch` sets it.
+
+Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with the openings for its screen.
 
 ## Publishing
 

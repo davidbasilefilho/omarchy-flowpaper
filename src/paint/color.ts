@@ -23,15 +23,20 @@ function toOklab([r, g, b]: RGB): RGB {
   ]
 }
 
-function fromOklab([L, a, b]: RGB): RGB {
+function oklabToLinear([L, a, b]: RGB): RGB {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
   return [
-    toGamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    toGamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    toGamma(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ]
+}
+
+function fromOklab(c: RGB): RGB {
+  const [r, g, b] = oklabToLinear(c)
+  return [toGamma(r), toGamma(g), toGamma(b)]
 }
 
 /** Mix in OKLab, so blends between two theme colors stay clean instead of turning grey. */
@@ -41,20 +46,42 @@ export function mix(a: RGB, b: RGB, t: number): RGB {
   return fromOklab([blend(0), blend(1), blend(2)])
 }
 
+/** How different two colors look: about 0.02 is just noticeable, and black and white are 1 apart. */
+export function difference(a: RGB, b: RGB): number {
+  const [from, to] = [toOklab(a), toOklab(b)]
+  return Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2])
+}
+
 /** Shift OKLab lightness, keeping the hue. */
 export function lift(c: RGB, amount: number): RGB {
   const [L, a, b] = toOklab(c)
   return fromOklab([Math.min(1, Math.max(0, L + amount)), a, b])
 }
 
-/** OKLab lightness, 0 to 1. */
-export const lightness = (c: RGB): number => toOklab(c)[0]
+/**
+ * Brings the lightness of a color closer to that of another, keeping `keep` of the way between
+ * them. A vivid color loses strength only as far as a screen cannot show it that dark, so its hue
+ * stays.
+ */
+export function dim(c: RGB, toward: RGB, keep: number): RGB {
+  const [L, a, b] = toOklab(c)
+  const [floor] = toOklab(toward)
+  const light = floor + (L - floor) * keep
+  let strength = 1
+  while (strength > 0 && oklabToLinear([light, a * strength, b * strength]).some((v) => v < -1e-4))
+    strength -= 0.02
+  return fromOklab([light, a * strength, b * strength])
+}
 
-/** Spreads a list of colors over `count` places, keeping its first and last. */
+/**
+ * Spreads a list of colors over `count` places, keeping its first and last. It mixes neighbors to
+ * fill more places, and leaves colors out to fill fewer.
+ */
 export function resample(colors: RGB[], count: number): RGB[] {
   return Array.from({ length: count }, (_, i) => {
-    const p = (i * (colors.length - 1)) / (count - 1),
-      k = Math.min(colors.length - 2, Math.floor(p))
+    const p = (i * (colors.length - 1)) / (count - 1)
+    if (count <= colors.length) return colors[Math.round(p)]!
+    const k = Math.min(colors.length - 2, Math.floor(p))
     return mix(colors[k]!, colors[k + 1]!, p - k)
   })
 }

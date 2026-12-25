@@ -8,8 +8,8 @@ import { chooseCodec } from "../src/hardware"
 import { archiveOf, filesOf } from "../src/paint/catalog"
 
 const packed = await new Bun.Archive({
-  ...Object.fromEntries(filesOf("bloom").map((name) => [name, `bloom ${name}`])),
-  ...Object.fromEntries(filesOf("silk").map((name) => [name, `silk ${name}`])),
+  ...Object.fromEntries(filesOf("folds").map((name) => [name, `folds ${name}`])),
+  ...Object.fromEntries(filesOf("wave").map((name) => [name, `wave ${name}`])),
   "../outside.webp": "not ours",
 }).bytes()
 const server = Bun.serve({
@@ -30,24 +30,24 @@ afterAll(async () => {
 
 test("only the chosen styles reach the folder", async () => {
   const theme = join(folder, "nord")
-  expect(await download(url, ["bloom"], theme)).toBe(packed.length)
+  expect(await download(url, ["folds"], theme)).toBe(packed.length)
   const files = await readdir(folder, { recursive: true, withFileTypes: true })
   const names = files
     .filter((file) => file.isFile())
     .map((file) => join(file.parentPath, file.name))
   expect(names.toSorted()).toEqual(
-    filesOf("bloom")
+    filesOf("folds")
       .map((name) => join(theme, name))
       .toSorted(),
   )
-  expect(await Bun.file(join(theme, "loops/flowpaper-bloom.mp4")).text()).toBe(
-    "bloom loops/flowpaper-bloom.mp4",
+  expect(await Bun.file(join(theme, "loops/flowpaper-folds.mp4")).text()).toBe(
+    "folds loops/flowpaper-folds.mp4",
   )
 })
 
 test("a missing archive or style is an error", async () => {
-  await expect(download(`${url}.old`, ["bloom"], folder)).rejects.toThrow("answered 404")
-  await expect(download(url, ["shell"], folder)).rejects.toThrow("has no flowpaper-shell.webp")
+  await expect(download(`${url}.old`, ["folds"], folder)).rejects.toThrow("answered 404")
+  await expect(download(url, ["weave"], folder)).rejects.toThrow("has no flowpaper-weave.webp")
 })
 
 test("AV1 comes first, and VP9 takes over when only that decodes in hardware", () => {

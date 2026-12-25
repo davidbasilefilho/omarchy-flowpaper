@@ -23,10 +23,12 @@ const run = (...args: string[]) =>
     .quiet()
 
 test("remove --all reaches themes that Omarchy no longer has", async () => {
-  const still = join(wallpaperFolder("nord", home), filesOf(sceneNames[0])[0])
-  await Bun.write(still, "x")
+  const stills = ["nord", "tea-house"].map((theme) =>
+    join(wallpaperFolder(theme, home), filesOf(sceneNames[0])[0]),
+  )
+  await Promise.all(stills.map((still) => Bun.write(still, "x")))
   expect((await run("remove", "--all")).exitCode).toBe(0)
-  expect(existsSync(still)).toBe(false)
+  expect(stills.filter((still) => existsSync(still))).toEqual([])
 })
 
 test("remove deletes nothing when the command asks for less than it would delete", async () => {

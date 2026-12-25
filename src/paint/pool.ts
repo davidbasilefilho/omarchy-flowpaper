@@ -1,6 +1,7 @@
 import { availableParallelism } from "node:os"
 
-import type { Job, Picture } from "./worker"
+import type { Picture } from "./pixels"
+import type { Job } from "./worker"
 
 interface Task {
   job: Job
@@ -11,7 +12,10 @@ interface Task {
 /** Paints pictures on several threads. */
 export interface Pool {
   paint(job: Job): Promise<Picture[]>
-  /** Paints ahead on every thread and hands the pictures over in order. */
+  /**
+   * Paints ahead on every thread and hands the pictures over in order. Each one is only good until
+   * the next, because its memory is used again.
+   */
   sequence(jobs: Job[]): AsyncGenerator<Picture[]>
   close(): void
 }
@@ -21,6 +25,8 @@ export function createPool(threads: number = availableParallelism()): Pool {
   const queue: Task[] = []
   const idle: Worker[] = []
   const busy = new Map<Worker, Task>()
+  /** The memory of pictures that nobody needs any more. */
+  const spare: ArrayBuffer[] = []
 
   /** Gives the next picture to a thread that has just become free. */
   function next(worker: Worker): void {
@@ -31,7 +37,8 @@ export function createPool(threads: number = availableParallelism()): Pool {
       return
     }
     busy.set(worker, task)
-    worker.postMessage(task.job)
+    const given = spare.splice(0, task.job.formats.length)
+    worker.postMessage({ ...task.job, spare: given }, given)
   }
 
   const workers = Array.from({ length: threads }, () => {
@@ -63,7 +70,9 @@ export function createPool(threads: number = availableParallelism()): Pool {
       while (started < jobs.length || pending.length > 0) {
         while (started < jobs.length && pending.length < threads * 2)
           pending.push(paint(jobs[started++]!))
-        yield await pending.shift()!
+        const pictures = await pending.shift()!
+        yield pictures
+        spare.push(...pictures.map((picture) => picture.buffer))
       }
     },
     close: () => workers.forEach((worker) => worker.terminate()),

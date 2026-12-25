@@ -9,7 +9,8 @@ import { av1Encoder, hasAv1Encoder } from "../src/paint/encode/av1"
 import { webp } from "../src/paint/encode/image"
 import { mp4 } from "../src/paint/encode/mp4"
 import { hasVp9Encoder, vp9Encoder } from "../src/paint/encode/vp9"
-import { toYuv } from "../src/paint/pixels"
+import { toEightBits, yuv10 } from "../src/paint/pixels"
+import { write } from "./canvas"
 
 const WIDTH = 256
 const HEIGHT = 144
@@ -23,14 +24,18 @@ const picture = (frame: number) => {
   return pixels
 }
 
+const converted = (frame: number, depth: 8 | 10) => {
+  const samples = write(yuv10(WIDTH, HEIGHT), picture(frame), WIDTH, HEIGHT)
+  return depth === 10 ? samples : toEightBits(samples, WIDTH)
+}
+
 const encode = (codec: Codec) => {
   const encoder = (codec === "av1" ? av1Encoder : vp9Encoder)({
     width: WIDTH,
     height: HEIGHT,
     fps: 30,
   })
-  for (let i = 0; i < FRAMES; i++)
-    encoder.add(toYuv(picture(i), WIDTH, HEIGHT, codec === "av1" ? 10 : 8))
+  for (let i = 0; i < FRAMES; i++) encoder.add(converted(i, codec === "av1" ? 10 : 8))
   return encoder.finish()
 }
 
@@ -96,7 +101,7 @@ for (const codec of codecs) {
         const got = new Uint16Array(new Uint8Array(decoded.stdout).buffer)
         const size = WIDTH * HEIGHT * 1.5
         for (const frame of [0, FRAMES - 1]) {
-          const want = toYuv(picture(frame), WIDTH, HEIGHT, 10)
+          const want = converted(frame, 10)
           let off = 0
           for (let i = 0; i < size; i++) off += Math.abs(got[frame * size + i]! - want[i]!)
           expect(off / size, `picture ${frame}`).toBeLessThan(8)
