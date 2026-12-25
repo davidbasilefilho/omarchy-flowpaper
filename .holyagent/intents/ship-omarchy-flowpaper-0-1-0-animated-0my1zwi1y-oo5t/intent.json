@@ -67,7 +67,13 @@
       "This record was first written on 2026-12-24 at the end of the first session; what is before that date was rebuilt from the repository and from that session.",
       "HDR: the owner asked whether it is detected and rendered. OWE, the player of Omarchy, draws on an 8-bit surface without color management, so HDR videos would gain nothing. A fork of OWE kept in sync automatically is an idea for after 0.1.0, not decided.",
       "Item 1 was answered on 2026-12-25: the owner chose the version with the same colors, a little darker, for every dark theme."
-    ]
+    ],
+    "baseline": {
+      "summary": "Old painter at e2767f6: loop drift 0.03 in 16 s (6 px/s at 1080p after an opening of hundreds), 293 s per wallpaper in CI with the code of dev, sheets nearly white in dark themes, no local painting and no layout keeping.",
+      "evidence": "Dev run 51711670638",
+      "revision": 2,
+      "at": "2026-12-25T16:18:03.236Z"
+    }
   },
   "createdAt": "2026-12-24T20:09:38.662Z"
 }
