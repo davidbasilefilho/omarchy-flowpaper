@@ -25,6 +25,11 @@ export interface Job extends Subject {
   height: number
   moment: Moment
   formats: readonly Format[]
+  /**
+   * Memory of older pictures to paint over, so that a long video does not take new memory each
+   * time.
+   */
+  spare?: ArrayBuffer[]
 }
 
 const styles = new Map<string, Styled & { table: Float32Array }>()
@@ -48,11 +53,14 @@ self.addEventListener("message", ({ data }: MessageEvent<Job>) => {
     render(width, height, table, layers, output)
     return output.picture
   }
+  const memory = (bytes: number) => data.spare?.find((buffer) => buffer.byteLength === bytes)
   // The picture for the videos is painted once, in 10 bits, whatever they need.
-  const video = data.formats.some((format) => format !== "rgb") && paint(yuv10(width, height))
+  const video =
+    data.formats.some((format) => format !== "rgb") &&
+    paint(yuv10(width, height, memory(width * height * 3)))
   const pictures = data.formats.map((format) => {
     if (!(video instanceof Uint16Array)) return paint(rgb(width, height))
-    return format === "yuv8" ? toEightBits(video, width) : video
+    return format === "yuv8" ? toEightBits(video, width, memory(width * height * 1.5)) : video
   })
   self.postMessage(
     pictures,

@@ -104,10 +104,17 @@ function fill(pairs: Uint32Array, start: number, count: number, first: number, s
   }
 }
 
-/** 10-bit video. Its steps are fine enough to need no noise. */
-export function yuv10(width: number, height: number): Output {
+/**
+ * 10-bit video. Its steps are fine enough to need no noise. Every sample is written, so `buffer`
+ * can hold an older picture of the same size.
+ */
+export function yuv10(
+  width: number,
+  height: number,
+  buffer: ArrayBuffer = new ArrayBuffer(width * height * 3),
+): Output {
   const size = width * height
-  const out = new Uint16Array(size * 1.5)
+  const out = new Uint16Array(buffer)
   const pairs = new Uint32Array(out.buffer)
   const line = new Float64Array(12)
   return {
@@ -186,8 +193,12 @@ const twoBytes = (pair: number) => {
  * Turns 10-bit video into 8-bit video, with the noise of the still in its brightness. The width has
  * to be a multiple of 8. It works on four pixels at a time.
  */
-export function toEightBits(picture: Picture, width: number): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(picture.length)
+export function toEightBits(
+  picture: Picture,
+  width: number,
+  buffer: ArrayBuffer = new ArrayBuffer(picture.length),
+): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(buffer)
   const from = new Uint32Array(picture.buffer)
   const to = new Uint32Array(out.buffer)
   const brightness = from.length / 3
