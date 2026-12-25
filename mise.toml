@@ -47,6 +47,10 @@ run = "bun pm pack --destination dist"
 description = "Paint the picture of every wallpaper that the README shows"
 run = "bun scripts/contact-sheet.ts docs/wallpapers.webp"
 
+[tasks.update]
+description = "Install the wallpapers of the published version for every theme on this computer"
+run = "bunx omarchy-flowpaper@latest install --all"
+
 [tasks.verify]
 description = "Run every read-only gate: check, lint, fmt:check and test"
 depends = ["check", "lint", "fmt:check", "test"]

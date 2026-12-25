@@ -14,13 +14,16 @@ The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit ho
 
 ## Where things are
 
-The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for the themes that a person made: their colors are arranged by `arrange` in `themes.ts` instead of by hand.
+The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for two things: the openings on screens faster than 60 Hz, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
 
 | Path                     | What it does                                                |
 | ------------------------ | ----------------------------------------------------------- |
 | `src/cli.ts`             | The commands                                                |
 | `src/download.ts`        | Downloads the wallpapers of a theme                         |
-| `src/hardware.ts`        | Finds out which video formats the graphics card plays       |
+| `src/painting.ts`        | Paints on the person's computer                             |
+| `src/cache.ts`           | Keeps what was painted there                                |
+| `src/layout.ts`          | Keeps the style when the theme changes                      |
+| `src/hardware.ts`        | What the graphics card plays, the screens and the processor |
 | `src/omarchy.ts`         | Omarchy's folders, and the person's own themes              |
 | `src/paint/catalog.ts`   | The names of the themes, styles and files                   |
 | `src/paint/scenes.ts`    | The eleven styles: shapes and how they move                 |
@@ -46,6 +49,8 @@ On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per th
 Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a pull request title is a [Conventional Commit](https://www.conventionalcommits.org).
 
 Branches are named `release/<version>/<type>/<change>`, and the one that sets the version is `release/<version>/version`. Versions stay at `0.Y.Z`. The version on `dev` must be higher than the one on `main`: `mise run bump:minor` or `mise run bump:patch` sets it.
+
+Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with the openings for its screen.
 
 ## Publishing
 
