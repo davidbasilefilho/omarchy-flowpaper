@@ -1,0 +1,54 @@
+{
+  "name": "omarchy-flowpaper",
+  "version": "0.1.0",
+  "description": "Animated wallpapers for every Omarchy theme.",
+  "keywords": [
+    "animated-wallpaper",
+    "av1",
+    "bun",
+    "hyprland",
+    "linux",
+    "live-wallpaper",
+    "omarchy",
+    "omarchy-theme",
+    "wallpaper",
+    "wallpapers"
+  ],
+  "homepage": "https://github.com/davidbasilefilho/omarchy-flowpaper#readme",
+  "bugs": {
+    "url": "https://github.com/davidbasilefilho/omarchy-flowpaper/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "David Basile Filho",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidbasilefilho/omarchy-flowpaper.git"
+  },
+  "bin": {
+    "omarchy-flowpaper": "dist/omarchy-flowpaper"
+  },
+  "files": [
+    "dist/omarchy-flowpaper"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "libc": [
+    "glibc"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "mise run build",
+    "dev": "WALLPAPERS_TAG=$(bun scripts/wallpapers-tag.ts) bun src/cli.ts",
+    "prepare": "bun scripts/prepare.ts",
+    "test": "mise run test",
+    "verify": "mise run verify"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.0.0",
+    "eslint-plugin-jsdoc": "^65.0.0"
+  }
+}

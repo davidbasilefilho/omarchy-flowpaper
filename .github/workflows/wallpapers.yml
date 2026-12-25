@@ -1,0 +1,100 @@
+name: Wallpapers
+
+# Paints every wallpaper and keeps them in a GitHub release, where the program downloads them from.
+# The release is named after the content of src/paint, so a commit that changes nothing there finds
+# it already made and paints nothing. dev.yml and stable.yml call this before they publish.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      missing: ${{ steps.find.outputs.missing }}
+      themes: ${{ steps.find.outputs.themes }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Look for the release
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(bun scripts/wallpapers-tag.ts)"
+          missing=false
+          # Only a 404 means that the release is missing. Any other failure stops the job.
+          if ! found="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .html_url 2>&1)"; then
+            if ! grep -q 'HTTP 404' <<<"$found"; then echo "::error::$found"; exit 1; fi
+            missing=true
+          fi
+          echo "$tag missing: $missing"
+          {
+            echo "tag=$tag"
+            echo "missing=$missing"
+            echo "themes=$(bun -e 'import { themeNames } from "./src/paint/catalog"; console.log(JSON.stringify(themeNames))')"
+          } >> "$GITHUB_OUTPUT"
+
+  paint:
+    needs: find
+    if: needs.find.outputs.missing == 'true'
+    strategy:
+      matrix:
+        theme: ${{ fromJSON(needs.find.outputs.themes) }}
+    runs-on: ubuntu-latest
+    # Arch Linux has the encoder libraries the painter is written for.
+    container: archlinux:latest
+    timeout-minutes: 30
+    steps:
+      - name: Install the encoders
+        run: pacman -Syu --noconfirm --needed git libvpx svt-av1 unzip
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Paint
+        env:
+          THEME: ${{ matrix.theme }}
+        run: bun scripts/paint.ts "$THEME" painted
+      - name: Keep the files for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wallpapers-${{ matrix.theme }}
+          path: painted/*.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  release:
+    needs: [find, paint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wallpapers-*
+          path: painted
+          merge-multiple: true
+      # gh uploads to a draft and publishes it at the end, so a release never lacks a file.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.find.outputs.tag }}
+        run: |
+          gh release create "$TAG" painted/*.tar --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Wallpapers ${TAG#wallpapers-}" --prerelease --latest=false \
+            --notes 'The files that omarchy-flowpaper downloads: one archive for each theme and video format.'

@@ -1,0 +1,84 @@
+import { type Codec, codecs, filesOf } from "./catalog"
+import { av1Encoder, hasAv1Encoder } from "./encode/av1"
+import { webp } from "./encode/image"
+import { mp4 } from "./encode/mp4"
+import { hasVp9Encoder, vp9Encoder } from "./encode/vp9"
+import type { Pool } from "./pool"
+import type { Moment } from "./scenes"
+import { INTRO_FPS, introMoments, LOOP_FPS, loopMoments, SETTLED } from "./timeline"
+import type { Subject } from "./worker"
+
+const STILL = { width: 3840, height: 2160 }
+
+/** The size of the videos and how fast the opening runs. */
+export interface VideoFormat {
+  width: number
+  height: number
+  /** Pictures per second of the opening. */
+  introFps: number
+}
+/** What the wallpapers that people download have. */
+export const ANY_SCREEN: VideoFormat = { width: 2560, height: 1440, introFps: INTRO_FPS }
+
+const ENCODERS = { av1: av1Encoder, vp9: vp9Encoder }
+
+/** Whether this computer has the library that makes videos in a format. */
+export const canEncode = (codec: Codec): boolean =>
+  codec === "av1" ? hasAv1Encoder() : hasVp9Encoder()
+
+/** Paints the settled picture, as 8-bit RGB. */
+export async function paintStill(
+  pool: Pool,
+  subject: Subject,
+  { width, height } = STILL,
+): Promise<Uint8Array> {
+  const [pixels] = await pool.paint({
+    ...subject,
+    width,
+    height,
+    moment: SETTLED,
+    formats: ["rgb"],
+  })
+  if (!(pixels instanceof Uint8Array)) throw new TypeError("A still has 8-bit samples")
+  return pixels
+}
+
+/** Paints a sequence of moments once and encodes it as an MP4 video in every wanted format. */
+async function videos(
+  pool: Pool,
+  subject: Subject,
+  wanted: readonly Codec[],
+  fps: number,
+  moments: Moment[],
+  { width, height }: VideoFormat,
+): Promise<Uint8Array[]> {
+  const encoders = wanted.map((codec) => ENCODERS[codec]({ width, height, fps }))
+  const formats = wanted.map((codec) => (codec === "av1" ? "yuv10" : "yuv8"))
+  const jobs = moments.map((moment) => ({ ...subject, width, height, moment, formats }))
+  for await (const pictures of pool.sequence(jobs))
+    encoders.forEach((encoder, i) => encoder.add(pictures[i]!))
+  return encoders.map((encoder) => mp4(encoder.finish()))
+}
+
+/** Makes the opening of a wallpaper in every wanted video format. */
+export const makeOpenings = (
+  pool: Pool,
+  subject: Subject,
+  wanted: readonly Codec[],
+  format: VideoFormat,
+): Promise<Uint8Array[]> =>
+  videos(pool, subject, wanted, format.introFps, introMoments(format.introFps), format)
+
+/** Makes the files of one wallpaper, once for each wanted video format. The keys are their paths. */
+export async function makeWallpaper(
+  pool: Pool,
+  subject: Subject,
+  wanted: readonly Codec[] = codecs,
+  format: VideoFormat = ANY_SCREEN,
+): Promise<Record<string, Uint8Array>[]> {
+  const picture = await webp(await paintStill(pool, subject), STILL.width, STILL.height)
+  const intros = await makeOpenings(pool, subject, wanted, format)
+  const loops = await videos(pool, subject, wanted, LOOP_FPS, loopMoments(), format)
+  const [still, intro, loop] = filesOf(subject.scene)
+  return wanted.map((_, i) => ({ [still]: picture, [intro]: intros[i]!, [loop]: loops[i]! }))
+}
