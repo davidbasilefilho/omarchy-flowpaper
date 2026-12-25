@@ -18,7 +18,8 @@ jobs:
         run:
           - bun bench/whole.ts /tmp/old 4 2560 1440 60 av1,vp9 curves
           - bun bench/whole.ts $PWD 4 2560 1440 60 av1,vp9 curves
-          - bun bench/encoders.ts 2560 1440 now preset=10 preset=11 preset=10:enable-cdef=0 enable-tf=0 preset=10:enable-tf=0 preset=10:enable-tf=0:enable-restoration=0 scm=1 preset=10:scm=1 hierarchical-levels=3 hierarchical-levels=4 preset=10:lookahead=20 preset=10:crf=6 preset=11:crf=4 fast-decode=1 tune=0
+          - bench/memory.sh 2560 1440 60 60 240
+          - bench/memory.sh 1920 1080 180 180 600
     steps:
       - run: pacman -Syu --noconfirm --needed ffmpeg git libvpx svt-av1 unzip
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
