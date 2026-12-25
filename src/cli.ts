@@ -27,7 +27,7 @@ Commands:
 Without a theme, install and remove use the current one.
 
 Options:
-  --all             Use every installed theme
+  --all             Install for every installed theme, or remove from every theme
   --style <names>   Install only these styles, separated by commas
   --codec <name>    av1 or vp9. The default is what your graphics card decodes
   -h, --help        Show this help
@@ -44,8 +44,14 @@ const isBadOption = (error: unknown): error is TypeError =>
   typeof error.code === "string" &&
   error.code.startsWith("ERR_PARSE_ARGS")
 
-function pickThemes(named: string[], all: boolean): ThemeName[] {
-  if (all) return installedThemes()
+/** The themes a command works on. `every` gives the ones that `--all` stands for. */
+function pickThemes(named: string[], all: boolean, every: () => ThemeName[]): ThemeName[] {
+  if (all) {
+    if (named.length > 0) throw new UsageError("Name themes or use --all, not both.")
+    const themes = every()
+    if (themes.length === 0) throw new UsageError("Found no Omarchy themes on this computer.")
+    return themes
+  }
   const current = currentTheme()
   const themes = named.length > 0 ? named : current ? [current] : []
   if (themes.length === 0) throw new UsageError("Name a theme, or use --all.")
@@ -107,10 +113,15 @@ async function main(): Promise<void> {
   if (values.version) console.log(version)
   else if (values.help || command === undefined) console.log(HELP)
   else if (command === "list") list()
-  else if (command === "remove") await remove(pickThemes(named, values.all))
-  else if (command === "install")
-    await install(pickThemes(named, values.all), pickStyles(values.style), pickCodec(values.codec))
-  else throw new UsageError(`No command "${command}". See --help.`)
+  else if (command === "remove") {
+    if (values.style !== undefined || values.codec !== undefined)
+      throw new UsageError("remove deletes every style. --style and --codec are for install.")
+    // A theme can leave Omarchy after its wallpapers were installed, so this looks in all of them.
+    await remove(pickThemes(named, values.all, () => [...themeNames]))
+  } else if (command === "install") {
+    const themes = pickThemes(named, values.all, installedThemes)
+    await install(themes, pickStyles(values.style), pickCodec(values.codec))
+  } else throw new UsageError(`No command "${command}". See --help.`)
 }
 
 try {

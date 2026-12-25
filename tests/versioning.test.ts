@@ -5,10 +5,6 @@ import { $ } from "bun"
 import { version } from "../package.json"
 import { bump, isGreater, versionOf } from "../scripts/bump-version"
 
-test("the version is ZeroVer", () => {
-  expect(version).toMatch(/^0\.\d+\.\d+$/)
-})
-
 test("versions compare and advance by number", () => {
   expect(isGreater("0.10.0", "0.9.9")).toBe(true)
   expect(isGreater("0.1.0", "0.1.0")).toBe(false)

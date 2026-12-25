@@ -5,12 +5,12 @@ Install [mise](https://mise.jdx.dev), then:
 ```sh
 mise install               # Bun, hk and npm, at the versions of mise.lock
 bun install                # dependencies, and the git hooks
-bun run dev install nord   # run the installer from the source
+bun run dev list           # run the program from the source
 mise run verify            # type-check, lint, format check and tests
 mise run build             # compile to dist/omarchy-flowpaper
 ```
 
-The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit hook runs them on what you commit. Everything exported needs a JSDoc comment.
+The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit hook runs them on what you commit. Before you push, also run the tests of what you changed, for example `bun test tests/download.test.ts`. The pull request runs all of them. Everything exported needs a JSDoc comment.
 
 ## Where things are
 
@@ -37,6 +37,8 @@ To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To a
 `bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all seven.
 
 On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per theme, and puts the archives in a release named after the content of `src/paint/`, such as `wallpapers-1a2b3c4d5e6f`. If that release exists, it paints nothing. The program has the name of its release built in, so keep the old ones: earlier versions still download from them.
+
+`bun run dev install` downloads from the release of the `src/paint/` you have committed, so it answers 404 until that release exists.
 
 ## Branches and versions
 
