@@ -14,7 +14,7 @@ You need Omarchy on an x64 computer.
 npx omarchy-flowpaper install
 ```
 
-`bunx omarchy-flowpaper install` does the same. It downloads the wallpapers of the theme you are using, about 70 MB. Pick one in Omarchy's background menu.
+`bunx omarchy-flowpaper install` does the same. It downloads the wallpapers of the theme you are using, about 45 MB. Pick one in Omarchy's background menu.
 
 If you have neither, download the package from the [latest release](https://github.com/davidbasilefilho/omarchy-flowpaper/releases/latest), extract it and run `package/dist/omarchy-flowpaper`.
 
@@ -28,7 +28,7 @@ npx omarchy-flowpaper list                               # the themes and the st
 npx omarchy-flowpaper --help                             # every option
 ```
 
-The files go to `~/.config/omarchy/backgrounds/<theme>/`, with names that start with `flowpaper-`. `remove` deletes only those. Each wallpaper takes 5 to 8 MB.
+The files go to `~/.config/omarchy/backgrounds/<theme>/`, with names that start with `flowpaper-`. `remove` deletes only those. Each wallpaper takes about 4 MB.
 
 The styles are `bloom`, `canopy`, `canyon`, `curves`, `folds`, `petals`, `ribbon`, `river`, `slopes`, `wave` and `weave`.
 

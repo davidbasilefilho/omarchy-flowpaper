@@ -81,9 +81,14 @@ export function av1Encoder(format: VideoFormat): VideoEncoder {
     ["fps-denom", 1],
     ["input-depth", 10],
     ["preset", 9],
-    // Flat colors show every flaw, and a better picture takes no longer to encode. Below 8, short pieces of the edges go wrong.
-    ["crf", 8],
+    // Flat colors show every flaw. A lower number makes the file much larger, and the worst picture is no better.
+    ["crf", 12],
     ["enable-variance-boost", 1],
+    // The pictures have no noise to filter out over time.
+    ["enable-tf", 0],
+    // These two halve the memory, and the encoder is as fast, because the painting keeps the other cores busy.
+    ["lp", 2],
+    ["lookahead", 8],
     // One key frame: the loop only ever restarts from the beginning.
     ["keyint", -1],
     ["color-primaries", 1],
