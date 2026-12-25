@@ -65,6 +65,12 @@ test("a theme without a design gets distinct colors from its own palette", () =>
   expect(() => style(undefined, "folds", 'red = "#ff0000"')).toThrow("no background")
 })
 
+test("the sheets of a dark theme never glare", () => {
+  for (const scene of sceneNames)
+    for (const color of style("nord", scene, paletteToml()).look.sheets)
+      expect(difference(color, [1, 1, 1]), scene).toBeGreaterThan(0.2)
+})
+
 test("every scene paints the whole canvas with colors in range", () => {
   for (const scene of sceneNames) {
     const pixels = paint(scene)

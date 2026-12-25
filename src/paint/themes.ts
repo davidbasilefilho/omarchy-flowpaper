@@ -1,5 +1,5 @@
 import type { SceneName, ThemeName } from "./catalog"
-import { difference, hex, lift, mix, resample, type RGB } from "./color"
+import { difference, dim, hex, lift, mix, resample, type RGB } from "./color"
 import { colorsOf, type Look } from "./scenes"
 
 type Palette = Record<string, RGB>
@@ -260,9 +260,10 @@ function arrange(p: Palette, light: boolean): RGB[] {
     if (!next) break
     chain.push(next)
   }
-  // A theme of few colors goes on in shades of them.
-  while (chain.length < 5)
-    chain.push(mix(chain.at(-1)!, light ? p.background! : p.foreground!, 0.3))
+  // A theme of few colors goes on in even shades of the last one.
+  const [last, missing] = [chain.at(-1)!, 5 - chain.length]
+  for (let i = 1; i <= missing; i++)
+    chain.push(mix(last, light ? p.background! : p.foreground!, (0.8 * i) / missing))
   return [
     mix(accent, p.background!, 0.76),
     mix(accent, p.background!, light ? 0.6 : 0.48),
@@ -309,10 +310,17 @@ export function parsePalette(toml: string): { light: boolean; colors: Palette } 
   return { light, colors }
 }
 
+/**
+ * How much of their light over the background the sheets of a dark theme keep, so they do not
+ * glare.
+ */
+const DIMMED = 0.78
+
 /** Arranges a theme's colors for a scene. */
 export function style(theme: ThemeName | undefined, scene: SceneName, toml: string): Styled {
   const { light, colors: p } = parsePalette(toml)
-  const colors = theme ? designs[theme](p) : arrange(p, light)
+  const arranged = theme ? designs[theme](p) : arrange(p, light)
+  const colors = light ? arranged : arranged.map((color) => dim(color, p.background!, DIMMED))
   return {
     look: {
       sheets: resample(colors, colorsOf(scene)),

@@ -23,15 +23,20 @@ function toOklab([r, g, b]: RGB): RGB {
   ]
 }
 
-function fromOklab([L, a, b]: RGB): RGB {
+function oklabToLinear([L, a, b]: RGB): RGB {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
   return [
-    toGamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    toGamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    toGamma(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ]
+}
+
+function fromOklab(c: RGB): RGB {
+  const [r, g, b] = oklabToLinear(c)
+  return [toGamma(r), toGamma(g), toGamma(b)]
 }
 
 /** Mix in OKLab, so blends between two theme colors stay clean instead of turning grey. */
@@ -51,6 +56,21 @@ export function difference(a: RGB, b: RGB): number {
 export function lift(c: RGB, amount: number): RGB {
   const [L, a, b] = toOklab(c)
   return fromOklab([Math.min(1, Math.max(0, L + amount)), a, b])
+}
+
+/**
+ * Brings the lightness of a color closer to that of another, keeping `keep` of the way between
+ * them. A vivid color loses strength only as far as a screen cannot show it that dark, so its hue
+ * stays.
+ */
+export function dim(c: RGB, toward: RGB, keep: number): RGB {
+  const [L, a, b] = toOklab(c)
+  const [floor] = toOklab(toward)
+  const light = floor + (L - floor) * keep
+  let strength = 1
+  while (strength > 0 && oklabToLinear([light, a * strength, b * strength]).some((v) => v < -1e-4))
+    strength -= 0.02
+  return fromOklab([light, a * strength, b * strength])
 }
 
 /**
