@@ -34,6 +34,9 @@ const FAR = -1e6
 /** Marks a cell where the background can be seen. */
 const NONE = 255
 
+/** Distance between the first corners of two blocks that touch, in pixels. */
+const SPAN = BLOCK * CELL
+
 /** Segments of a curve are looked at in runs of this many, each inside a circle. */
 const RUN = 12
 /** How far the corners of a cell that touches a block can be from the corners of the block. */
@@ -80,6 +83,45 @@ function distanceGrid(
   const unseen = layer.shadowReach * scale + 1 + radius + 2 * CELL
   const hides = layer.alpha >= 1 ? hairlineOf(scale) + AROUND : Infinity
 
+  // Distances at the first corner of every block, and one more on each side, filled when needed.
+  const across = Math.ceil(cols / BLOCK) + 1
+  const lattice = new Float32Array(across * (Math.ceil(rows / BLOCK) + 1)).fill(-1)
+  /** The distance from the first corner of a block to the curve, whatever side it lies on. */
+  function away(row: number, col: number): number {
+    const at = row * across + col
+    const known = lattice[at]!
+    if (known >= 0) return known
+    const x = col * SPAN
+    const y = row * SPAN
+    let best = Infinity
+    let first = 0
+    // The nearest run first, so that most of the others cannot win.
+    for (let k = 0; k < runs; k++) {
+      const dx = circles[k * 3]! - x
+      const dy = circles[k * 3 + 1]! - y
+      reach[k] = Math.sqrt(dx * dx + dy * dy) - circles[k * 3 + 2]!
+      if (reach[k]! < reach[first]!) first = k
+    }
+    for (let n = -1; n < runs; n++) {
+      const k = n < 0 ? first : n
+      if (n === first || (reach[k]! > 0 && reach[k]! * reach[k]! > best)) continue
+      const end = Math.min(count, (k + 1) * RUN) * 5
+      for (let i = k * RUN * 5; i < end; i += 5) {
+        const rx = x - segments[i]!
+        const ry = y - segments[i + 1]!
+        const dx = segments[i + 2]!
+        const dy = segments[i + 3]!
+        let t = (rx * dx + ry * dy) * segments[i + 4]!
+        t = t < 0 ? 0 : t > 1 ? 1 : t
+        const ex = rx - t * dx
+        const ey = ry - t * dy
+        const square = ex * ex + ey * ey
+        if (square < best) best = square
+      }
+    }
+    return (lattice[at] = Math.sqrt(best))
+  }
+
   let block = 0
   for (let top = 0; top < rows; top += BLOCK) {
     const bottom = Math.min(rows, top + BLOCK)
@@ -89,6 +131,30 @@ function distanceGrid(
         for (let row = top; row < bottom; row++)
           for (let col = left; col < right; col++) out[row * cols + col] = FAR
         continue
+      }
+      if (closed) {
+        const [row, col] = [top / BLOCK, left / BLOCK]
+        const a = away(row, col)
+        // Nothing in this block is near the edge, so all of it lies on the same side.
+        if (a > unseen + SPAN * Math.SQRT2) {
+          if (out[top * cols + left]! < 0) {
+            for (let y = top; y < bottom; y++)
+              for (let x = left; x < right; x++) out[y * cols + x] = FAR
+            continue
+          }
+          // Deep in a sheet the color hardly changes, so the corners in between are blended.
+          const b = away(row, col + 1)
+          const c = away(row + 1, col)
+          const d = away(row + 1, col + 1)
+          for (let y = top; y < bottom; y++) {
+            const t = (y - top) / BLOCK
+            const start = a + (c - a) * t
+            const step = (b + (d - b) * t - start) / BLOCK
+            for (let x = left; x < right; x++) out[y * cols + x] = start + step * (x - left)
+          }
+          if (Math.min(a, b, c, d) > hides) hidden[block] = 1
+          continue
+        }
       }
       const cx = (left + (BLOCK - 1) / 2) * CELL
       const cy = (top + (BLOCK - 1) / 2) * CELL
@@ -230,18 +296,27 @@ function insideGrid(
   scale: number,
 ): void {
   const points = curve.length / 2
-  for (let row = 0; row < rows; row++) {
-    const y = row * CELL + 1e-3
-    const hits: { x: number; turn: number }[] = []
-    for (let i = 0; i < points; i++) {
-      const j = (i + 1) % points
-      const y0 = curve[i * 2 + 1]! * scale
-      const y1 = curve[j * 2 + 1]! * scale
-      if (y0 <= y === y1 <= y) continue
-      const x0 = curve[i * 2]! * scale
-      const x1 = curve[j * 2]! * scale
-      hits.push({ x: x0 + ((y - y0) / (y1 - y0)) * (x1 - x0), turn: y1 > y0 ? 1 : -1 })
+  /** Lines of corners lie this far below the cells, so that they pass through no point of the curve. */
+  const BELOW = 1e-3
+  const crossings: { x: number; turn: number }[][] = Array.from({ length: rows }, () => [])
+  for (let i = 0; i < points; i++) {
+    const j = i + 1 === points ? 0 : i + 1
+    const y0 = curve[i * 2 + 1]! * scale
+    const y1 = curve[j * 2 + 1]! * scale
+    if (y0 === y1) continue
+    const x0 = curve[i * 2]! * scale
+    const x1 = curve[j * 2]! * scale
+    const first = Math.max(0, Math.ceil((Math.min(y0, y1) - BELOW) / CELL))
+    const last = Math.min(rows, Math.ceil((Math.max(y0, y1) - BELOW) / CELL))
+    for (let row = first; row < last; row++) {
+      const y = row * CELL + BELOW
+      crossings[row]!.push({
+        x: x0 + ((y - y0) / (y1 - y0)) * (x1 - x0),
+        turn: y1 > y0 ? 1 : -1,
+      })
     }
+  }
+  for (const [row, hits] of crossings.entries()) {
     hits.sort((a, b) => a.x - b.x)
     let next = 0
     let winding = 0
