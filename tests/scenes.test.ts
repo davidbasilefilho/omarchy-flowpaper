@@ -98,8 +98,8 @@ test("the opening arrives at the speed of the loop", () => {
 
 test("every sheet of every scene drifts equally far", () => {
   const all = sceneNames.flatMap(reach)
-  expect(Math.min(...all)).toBeGreaterThan(0.03)
-  expect(Math.max(...all)).toBeLessThan(0.065)
+  expect(Math.min(...all)).toBeGreaterThan(0.055)
+  expect(Math.max(...all)).toBeLessThan(0.12)
 })
 
 test("no sheet shows before the opening", () => {

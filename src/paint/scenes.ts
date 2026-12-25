@@ -27,24 +27,24 @@ export interface Look {
 /** Length of the opening animation. */
 export const INTRO_SECONDS = 5
 /** When the sheets set off, and how long they take. All of them move together. */
-const [START, GROW] = [0.1, 4.2]
+const [START, GROW] = [0.1, 4.8]
 /**
  * How much farther the front sheet comes than the back one, so that the sheets fan out as they
  * arrive.
  */
 const FAN = 0.25
 
-const easeOut = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 4)
+const easeOut = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3)
 const easeInOut = (x: number) =>
   x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2
-/** Quick but not abrupt start, long landing. */
+/** Quick but not abrupt start, and a long landing that slows down to the pace of the loop. */
 const ease = (x: number) => easeOut(0.35 * easeInOut(x) + 0.65 * Math.min(1, Math.max(0, x)))
 
 /** How far the opening is: 0 before it, 1 once everything is in place. */
 const grow = (m: Moment) => ease((m.t - START) / GROW)
 
 /** How far an edge drifts from its place, in units of the picture's height. The same in every scene. */
-const DRIFT = 0.03
+const DRIFT = 0.055
 /** Waves of the drift along one height of edge. */
 const RIPPLE = 0.45
 
@@ -178,8 +178,8 @@ const TOLERANCE = 0.03
  * The paint that gives a sheet its color over the one it usually lies on. Over any other sheet the
  * colors mix, so every piece where edges cross has a color of its own.
  */
-function paintOver(color: RGB, below: RGB): { base: RGB; alpha: number } {
-  for (let alpha = THIN; ; alpha += 0.05) {
+function paintOver(color: RGB, below: RGB, thinnest: number): { base: RGB; alpha: number } {
+  for (let alpha = thinnest; ; alpha += 0.05) {
     const base = color.map((c, k) => (c - (1 - alpha) * below[k]!) / alpha)
     if (alpha >= THICK || base.every((c) => c >= -TOLERANCE && c <= 1 + TOLERANCE)) {
       const [r = 0, g = 0, b = 0] = base.map((c) => Math.min(1, Math.max(0, c)))
@@ -275,6 +275,8 @@ interface Shape {
   lean?: number
   /** Which color it has, counted from the back. By default every sheet has its own. */
   color?: number
+  /** Which sheet it lies on, when that is not the one before it on the same side. */
+  over?: number
   /** How its color turns from left to right. */
   gx?: number
 }
@@ -773,6 +775,7 @@ const wave: Scene = [
       [2.4, 0.12],
     ],
     side: RIGHT,
+    over: 5,
   },
   {
     points: [
@@ -784,6 +787,7 @@ const wave: Scene = [
       [0.66, 1.35],
     ],
     side: LEFT,
+    over: 2,
   },
 ]
 
@@ -1211,12 +1215,17 @@ export const colorsOf = (name: SceneName): number =>
 export function compose(name: SceneName, look: Look, m: Moment): Layer[] {
   const shapes = scenes[name],
     away = 1 - grow(m)
-  return shapes.flatMap(({ points, side, far, whole, lean, color, gx = 0.2 }, i) => {
+  return shapes.flatMap(({ points, side, far, whole, lean, color, over, gx = 0.2 }, i) => {
     const offset = i * 0.17,
-      under = shapes.findLast((other, k) => k < i && other.side === side && !lean && !far),
+      under =
+        over === undefined
+          ? shapes.findLast((other, k) => k < i && other.side === side && !lean && !far)
+          : shapes[over],
       { base, alpha } = paintOver(
         look.sheets[color ?? i]!,
         under ? look.sheets[under.color ?? shapes.indexOf(under)]! : look.background,
+        // A ribbon that crosses another is painted thicker, so that the crossing does not glare.
+        far ? THICK : THIN,
       )
     if (lean !== undefined) {
       const open = fold(spline(points), ROOT, (0.25 - lean) * away, 1 - 0.95 * away)

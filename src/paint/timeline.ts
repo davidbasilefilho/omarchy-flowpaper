@@ -5,7 +5,7 @@ export const INTRO_FPS = 60
 /** Pictures per second of the loop, whose motion is slow. */
 export const LOOP_FPS = 30
 /** Length of the loop. */
-export const LOOP_SECONDS = 16
+export const LOOP_SECONDS = 10
 
 /** The still picture: everything in place, at the start of the loop. */
 export const SETTLED: Moment = { t: Infinity, phase: 0 }
