@@ -1,0 +1,59 @@
+name: Openings
+on:
+  push:
+    branches: [exp/openings/ci/paint-180]
+permissions:
+  contents: read
+jobs:
+  paint:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        theme:
+          - afterglow
+          - anduril-bluechip
+          - catppuccin
+          - catppuccin-latte
+          - ethereal
+          - everforest
+          - flexoki-light
+          - gruvbox
+          - hackerman
+          - jade-horse
+          - kanagawa
+          - last-horizon
+          - lumon
+          - lupine
+          - matte-black
+          - miasma
+          - ristretto
+          - rose-pine
+          - solitude
+          - starship
+          - tokyo-night
+          - vantablack
+          - white
+    env:
+      THEME: ${{ matrix.theme }}
+    steps:
+      - run: pacman -Syu --noconfirm --needed libvpx svt-av1
+      - name: Paint with the published program, for a screen of 1920x1080 at 180 Hz
+        run: |
+          curl -fsSL --retry 8 --retry-all-errors https://registry.npmjs.org/omarchy-flowpaper/-/omarchy-flowpaper-0.1.0.tgz | tar xz
+          printf '#!/bin/sh\necho %s\n' "'[{\"width\":1920,\"height\":1080,\"refreshRate\":180}]'" > /usr/bin/hyprctl
+          chmod +x /usr/bin/hyprctl
+          hyprctl monitors -j
+          export HOME=/root
+          package/dist/omarchy-flowpaper install "$THEME" --codec av1 --no-paint
+          package/dist/omarchy-flowpaper openings "$THEME" --codec av1
+          mkdir out && cp -r /root/.cache/omarchy-flowpaper out/cache
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openings-${{ matrix.theme }}
+          path: out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
