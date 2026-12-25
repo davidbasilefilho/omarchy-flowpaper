@@ -44,6 +44,13 @@ export function installedThemes(home: string = homedir()): string[] {
   return [...new Set([...shipped, ...names])].toSorted()
 }
 
+/** Every theme that can have wallpapers, also the ones that are no longer on this computer. */
+export function wallpaperThemes(home: string = homedir()): string[] {
+  const folder = wallpaperFolder("", home)
+  const used = existsSync(folder) ? readdirSync(folder) : []
+  return [...new Set([...themeNames, ...used])].toSorted()
+}
+
 /** Deletes the wallpapers this program put in a theme's folder, and nothing else. */
 export async function removeWallpapers(folder: string): Promise<number> {
   const files = sceneNames
