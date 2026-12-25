@@ -18,7 +18,7 @@ export interface VideoFormat {
   introFps: number
 }
 /** What the wallpapers that people download have. */
-const ANY_SCREEN: VideoFormat = { width: 2560, height: 1440, introFps: INTRO_FPS }
+export const ANY_SCREEN: VideoFormat = { width: 2560, height: 1440, introFps: INTRO_FPS }
 
 const ENCODERS = { av1: av1Encoder, vp9: vp9Encoder }
 

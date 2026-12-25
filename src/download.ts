@@ -1,12 +1,19 @@
 import { filesOf, type SceneName } from "./paint/catalog"
 import { save } from "./save"
 
-/** The page of the GitHub release that holds the wallpapers. The build writes its tag here. */
-export function releaseUrl(): string {
+/**
+ * The name of the painter's version and of the release that holds its wallpapers. The build writes
+ * it here.
+ */
+export function wallpapersTag(): string {
   const tag = process.env.WALLPAPERS_TAG
   if (!tag) throw new Error("WALLPAPERS_TAG is not set. Run the program with `bun run dev`.")
-  return `https://github.com/davidbasilefilho/omarchy-flowpaper/releases/download/${tag}`
+  return tag
 }
+
+/** The page of the GitHub release that holds the wallpapers. */
+export const releaseUrl = (): string =>
+  `https://github.com/davidbasilefilho/omarchy-flowpaper/releases/download/${wallpapersTag()}`
 
 /**
  * Downloads an archive of wallpapers and puts the chosen ones in a theme's folder. Returns the

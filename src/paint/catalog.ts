@@ -53,6 +53,9 @@ export const sceneNames = [
 /** The name of a style. */
 export type SceneName = (typeof sceneNames)[number]
 
+/** Styles that earlier versions had. Installing and removing delete their files. */
+export const retiredNames = ["sails"] as const
+
 /** The video formats every wallpaper comes in, the better one first. */
 export const codecs = ["av1", "vp9"] as const
 
@@ -60,7 +63,9 @@ export const codecs = ["av1", "vp9"] as const
 export type Codec = (typeof codecs)[number]
 
 /** The files of one wallpaper: the still, the opening and the loop, relative to a theme's folder. */
-export const filesOf = (name: SceneName): [still: string, intro: string, loop: string] => [
+export const filesOf = (
+  name: SceneName | (typeof retiredNames)[number],
+): [still: string, intro: string, loop: string] => [
   `flowpaper-${name}.webp`,
   join("intros", `flowpaper-${name}.mp4`),
   join("loops", `flowpaper-${name}.mp4`),

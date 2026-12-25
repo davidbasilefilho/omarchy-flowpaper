@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { filesOf, isTheme, sceneNames, themeNames } from "./paint/catalog"
+import { filesOf, isTheme, retiredNames, sceneNames, themeNames } from "./paint/catalog"
 
 /** Where Omarchy keeps the themes it ships. */
 const THEMES = "/usr/share/omarchy/themes"
@@ -51,12 +51,22 @@ export function wallpaperThemes(home: string = homedir()): string[] {
   return [...new Set([...themeNames, ...used])].toSorted()
 }
 
-/** Deletes the wallpapers this program put in a theme's folder, and nothing else. */
-export async function removeWallpapers(folder: string): Promise<number> {
-  const files = sceneNames
+/** The files that this program put in a theme's folder, of every style or of the named ones. */
+export const wallpaperFiles = (
+  folder: string,
+  styles: readonly Parameters<typeof filesOf>[0][] = [...sceneNames, ...retiredNames],
+): string[] =>
+  styles
     .flatMap(filesOf)
     .map((file) => join(folder, file))
     .filter((file) => existsSync(file))
+
+/** Deletes the wallpapers this program put in a theme's folder, and nothing else. */
+export async function removeWallpapers(
+  folder: string,
+  styles?: Parameters<typeof wallpaperFiles>[1],
+): Promise<number> {
+  const files = wallpaperFiles(folder, styles)
   await Promise.all(files.map((file) => rm(file)))
   return files.length
 }

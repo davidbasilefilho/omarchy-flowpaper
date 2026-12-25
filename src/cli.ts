@@ -1,21 +1,37 @@
 #!/usr/bin/env bun
+import { rm } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
 import { version } from "../package.json"
+import { cacheFolder, forgetOldPaintings } from "./cache"
 import { download, releaseUrl } from "./download"
-import { chooseCodec } from "./hardware"
+import { chooseCodec, screens, videoFormat } from "./hardware"
+import { forgetLayout, keepLayout } from "./layout"
 import {
   currentTheme,
   installedThemes,
   ownColors,
   removeWallpapers,
+  wallpaperFiles,
   wallpaperFolder,
   wallpaperThemes,
 } from "./omarchy"
-import { archiveOf, type Codec, isTheme, type SceneName, sceneNames } from "./paint/catalog"
-import { createPool } from "./paint/pool"
-import { canEncode, makeWallpaper } from "./paint/wallpaper"
-import { save } from "./save"
+import {
+  archiveOf,
+  type Codec,
+  isTheme,
+  retiredNames,
+  type SceneName,
+  sceneNames,
+} from "./paint/catalog"
+import {
+  needsOpenings,
+  OPENINGS,
+  type Order,
+  paintOpenings,
+  paintTheme,
+  startOpenings,
+} from "./painting"
 
 const HELP = `Animated wallpapers for every Omarchy theme.
 
@@ -33,6 +49,7 @@ Options:
   --all             Install for every installed theme, or remove from every theme
   --style <names>   Install only these styles, separated by commas
   --codec <name>    av1 or vp9. The default is what your graphics card plays
+  --no-paint        Keep the openings at 60 pictures per second, on a faster screen too
   -h, --help        Show this help
   -v, --version     Show the version
 `
@@ -82,45 +99,48 @@ function pickCodec(value: string | undefined): Codec {
   throw new UsageError(`No codec "${value}". Use av1 or vp9.`)
 }
 
-/** Paints wallpapers on this computer, for a theme that only this computer has. */
-async function paint(theme: string, colors: string, styles: SceneName[], codec: Codec) {
-  if (!canEncode(codec))
-    throw new Error(
-      `Painting needs ${codec === "av1" ? "SVT-AV1 4 (the package svt-av1)" : "libvpx 1.17 (the package libvpx)"}`,
-    )
-  console.log(
-    `${theme} is a theme of your own, so its wallpapers are painted here. This takes a while.`,
-  )
-  const palette = await Bun.file(colors).text()
-  const pool = createPool()
-  try {
-    for (const [i, scene] of styles.entries()) {
-      const [files] = await makeWallpaper(pool, { scene, palette }, [codec])
-      for (const [name, data] of Object.entries(files!))
-        await save(wallpaperFolder(theme), name, data)
-      console.log(`${theme}: ${scene} (${i + 1} of ${styles.length})`)
-    }
-  } finally {
-    pool.close()
-  }
-}
-
-async function install(themes: string[], styles: SceneName[], codec: Codec) {
+async function install(themes: string[], order: Order, paint: boolean) {
+  const { styles, codec, format } = order
+  const downloaded: string[] = []
   for (const theme of themes) {
+    const folder = wallpaperFolder(theme)
     const colors = ownColors(theme)
-    if (colors) await paint(theme, colors, styles, codec)
-    else if (isTheme(theme)) {
+    if (colors) {
+      console.log(
+        `${theme} is a theme of your own, so its wallpapers are painted here. This takes a while.`,
+      )
+      await paintTheme(theme, await Bun.file(colors).text(), order)
+    } else if (isTheme(theme)) {
       const url = `${releaseUrl()}/${archiveOf(theme, codec)}`
-      const bytes = await download(url, styles, wallpaperFolder(theme))
+      const bytes = await download(url, styles, folder)
       console.log(`${theme}: ${styles.join(", ")} (${(bytes / 1e6).toFixed(1)} MB)`)
+      downloaded.push(theme)
     }
+    await removeWallpapers(folder, retiredNames)
   }
+  // The theme in use gets its openings first.
+  downloaded.sort((a, b) => Number(b === currentTheme()) - Number(a === currentTheme()))
+  await forgetOldPaintings()
+  await keepLayout()
+  if (
+    paint &&
+    downloaded.length > 0 &&
+    needsOpenings(order) &&
+    (await startOpenings(downloaded, order))
+  )
+    console.log(
+      `The openings are being painted again in the background, for the ${format.introFps} Hz of your screen.`,
+    )
   console.log("Done. Pick one in Omarchy's background menu.")
 }
 
 async function remove(themes: string[]) {
   let files = 0
   for (const theme of themes) files += await removeWallpapers(wallpaperFolder(theme))
+  if (wallpaperThemes().every((theme) => wallpaperFiles(wallpaperFolder(theme)).length === 0)) {
+    await forgetLayout()
+    await rm(cacheFolder(), { recursive: true, force: true })
+  }
   console.log(`Deleted ${files} files.`)
 }
 
@@ -142,6 +162,7 @@ async function main(): Promise<void> {
       all: { type: "boolean", default: false },
       style: { type: "string" },
       codec: { type: "string" },
+      "no-paint": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
     },
@@ -151,13 +172,22 @@ async function main(): Promise<void> {
   else if (values.help || command === undefined) console.log(HELP)
   else if (command === "list") list()
   else if (command === "remove") {
-    if (values.style !== undefined || values.codec !== undefined)
-      throw new UsageError("remove deletes every style. --style and --codec are for install.")
+    if (values.style !== undefined || values.codec !== undefined || values["no-paint"])
+      throw new UsageError(
+        "remove deletes every style. --style, --codec and --no-paint are for install.",
+      )
     // A theme can leave Omarchy after its wallpapers were installed, so this looks in all of them.
     await remove(pickThemes(named, values.all, wallpaperThemes))
-  } else if (command === "install") {
+  } else if (command === "install" || command === OPENINGS) {
     const themes = pickThemes(named, values.all, installedThemes)
-    await install(themes, pickStyles(values.style), pickCodec(values.codec))
+    const order = {
+      styles: pickStyles(values.style),
+      codec: pickCodec(values.codec),
+      format: videoFormat(await screens()),
+    }
+    if (command === OPENINGS) {
+      if (needsOpenings(order)) await paintOpenings(themes, order)
+    } else await install(themes, order, !values["no-paint"])
   } else throw new UsageError(`No command "${command}". See --help.`)
 }
 
