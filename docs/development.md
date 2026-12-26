@@ -46,7 +46,7 @@ On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per th
 
 ## Branches and versions
 
-Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a pull request title is a [Conventional Commit](https://www.conventionalcommits.org).
+Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a pull request title is a [Conventional Commit](https://www.conventionalcommits.org). The [`check-pull-request`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/check-pull-request.md) action of Worker App checks the title, and that only `dev` goes to `main`.
 
 Branches are named `release/<version>/<type>/<change>`, and the one that sets the version is `release/<version>/version`. Versions stay at `0.Y.Z`. The version on `dev` must be higher than the one on `main`: `mise run bump:minor` or `mise run bump:patch` sets it.
 
@@ -60,6 +60,8 @@ Every new version updates the wallpapers of all the themes that Omarchy ships, w
 | `main`  | `stable.yml` | `latest` | Release                        |
 
 npm trusts the two workflows by file name and environment (`npm-dev` and `npm-stable`), so no token is stored. If you rename one, add it again with `npm trust github`.
+
+After npm has the package, the [`release`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/release.md) action of Worker App makes the tag and the GitHub release, with the package in it.
 
 ### Reconcile
 
