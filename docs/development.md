@@ -63,10 +63,6 @@ npm trusts the two workflows by file name and environment (`npm-dev` and `npm-st
 
 ### Reconcile
 
-After a release, `reconcile.yml` merges `main` back into `dev`, which keeps the next release free of conflicts. It pushes as a GitHub App, because `dev` takes no other push. To set it up:
+After a release, `reconcile.yml` merges `main` back into `dev` with [Squash Reconcile](https://github.com/davidbasilefilho/squash-reconcile), which keeps the next release free of conflicts. After a push to `dev`, it also updates the open pull requests that hold work already squashed.
 
-1. Create or reuse a GitHub App with write access to contents and workflows, and install it on this repository.
-2. Add its `APP_CLIENT_ID` and `APP_PRIVATE_KEY` as secrets of the `reconcile` environment.
-3. Add the App to the bypass list of the `dev` ruleset.
-
-Until then, the workflow fails after each release and says so.
+It pushes as a GitHub App, `davidbasilefilho-squash-reconcile`, because `dev` takes no other push. The App's credentials are in the `reconcile` environment, which only `main` and `dev` can use, and the App is on the bypass list of the `dev` ruleset. The [setup guide](https://github.com/davidbasilefilho/squash-reconcile/blob/main/docs/setup.md) has every step.
