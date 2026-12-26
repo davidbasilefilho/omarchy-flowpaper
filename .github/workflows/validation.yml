@@ -22,38 +22,15 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      # A pull request squashes into one commit whose message is its title. The title arrives
-      # through the environment, never inside the script.
-      - name: Require a Conventional Commits title
-        shell: bash
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'
-          if [[ ! "$PR_TITLE" =~ $pattern ]]; then
-            echo '::error::Give the pull request a Conventional Commits title, for example "feat: add a style"; it becomes the squash commit message.'
-            exit 1
-          fi
-
-      - name: Require dev as the source of main
-        if: github.base_ref == 'main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [[ "$HEAD_REF" != dev || "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
-            echo '::error::Only dev of this repository may target main.'
-            exit 1
-          fi
-          current="$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq 'select(.protected) | .commit.sha')"
-          if [[ "$current" != "$HEAD_SHA" ]]; then
-            echo '::error::dev moved or is not protected.'
-            exit 1
-          fi
+      # A pull request squashes into one commit whose message is its title, and only dev is released.
+      - name: Check the title and the branches
+        uses: davidbasilefilho/worker-app/check-pull-request@fde45190a9b501d9d9c4b93f72043a6f34bb846d # v0.3.0
+        with:
+          source-branch: dev
 
   # A release must be newer than the one on main.
   version:
