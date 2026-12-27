@@ -5,7 +5,7 @@ import { parseArgs } from "node:util"
 import { version } from "../package.json"
 import { cacheFolder, forgetOldPaintings } from "./cache"
 import { download, releaseUrl } from "./download"
-import { chooseCodec, screens, videoFormat } from "./hardware"
+import { chooseCodec, screens, showsHdr, videoFormat } from "./hardware"
 import { forgetLayout, keepLayout } from "./layout"
 import {
   currentTheme,
@@ -25,12 +25,12 @@ import {
   sceneNames,
 } from "./paint/catalog"
 import {
-  needsOpenings,
-  OPENINGS,
+  canImprove,
   type Order,
-  paintOpenings,
+  PAINT_AGAIN,
+  paintAgain,
   paintTheme,
-  startOpenings,
+  startPainting,
 } from "./painting"
 
 const HELP = `Animated wallpapers for every Omarchy theme.
@@ -49,7 +49,7 @@ Options:
   --all             Install for every installed theme, or remove from every theme
   --style <names>   Install only these styles, separated by commas
   --codec <name>    av1 or vp9. The default is what your graphics card plays
-  --no-paint        Keep the openings at 60 pictures per second, on a faster screen too
+  --no-paint        Keep the downloaded files, on a faster or an HDR screen too
   -h, --help        Show this help
   -v, --version     Show the version
 `
@@ -118,18 +118,18 @@ async function install(themes: string[], order: Order, paint: boolean) {
     }
     await removeWallpapers(folder, retiredNames)
   }
-  // The theme in use gets its openings first.
+  // The theme in use comes first.
   downloaded.sort((a, b) => Number(b === currentTheme()) - Number(a === currentTheme()))
   await forgetOldPaintings()
   await keepLayout()
   if (
     paint &&
     downloaded.length > 0 &&
-    needsOpenings(order) &&
-    (await startOpenings(downloaded, order))
+    canImprove(order) &&
+    (await startPainting(downloaded, order))
   )
     console.log(
-      `The openings are being painted again in the background, for the ${format.introFps} Hz of your screen.`,
+      `${format.hdr ? "The wallpapers are being painted again in the background, in HDR and" : "The openings are being painted again in the background,"} for the ${format.introFps} Hz of your screen.`,
     )
   console.log("Done. Pick one in Omarchy's background menu.")
 }
@@ -178,15 +178,17 @@ async function main(): Promise<void> {
       )
     // A theme can leave Omarchy after its wallpapers were installed, so this looks in all of them.
     await remove(pickThemes(named, values.all, wallpaperThemes))
-  } else if (command === "install" || command === OPENINGS) {
+  } else if (command === "install" || command === PAINT_AGAIN) {
     const themes = pickThemes(named, values.all, installedThemes)
+    const codec = pickCodec(values.codec)
+    const hdr = codec === "av1" && (await showsHdr())
     const order = {
       styles: pickStyles(values.style),
-      codec: pickCodec(values.codec),
-      format: videoFormat(await screens()),
+      codec,
+      format: videoFormat(await screens(), hdr),
     }
-    if (command === OPENINGS) {
-      if (needsOpenings(order)) await paintOpenings(themes, order)
+    if (command === PAINT_AGAIN) {
+      if (canImprove(order)) await paintAgain(themes, order)
     } else await install(themes, order, !values["no-paint"])
   } else throw new UsageError(`No command "${command}". See --help.`)
 }

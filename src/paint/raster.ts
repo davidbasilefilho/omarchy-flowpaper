@@ -16,6 +16,8 @@ export interface Layer {
   gx: number
   gy: number
   alpha: number
+  /** The color of the light along the edge, 0 to 255, or more for HDR. */
+  light: readonly [number, number, number]
   /** Strength and reach of the shadow cast on the sheets below. */
   shadow: number
   shadowReach: number
@@ -340,6 +342,7 @@ const settingsOf = (layer: Layer): Float64Array =>
     layer.glow,
     layer.glowDepth,
     layer.rim,
+    ...layer.light,
   )
 
 /** The background at every corner. */
@@ -384,6 +387,9 @@ function layerCorners(
   const reach = settings[6]! * scale
   const glow = settings[7]!
   const glowDepth = settings[8]! * scale
+  const red = settings[10]!
+  const green = settings[11]!
+  const blue = settings[12]!
   for (let row = 0, at = 0; row < rows; row++) {
     const across = g0 + gy * row
     for (let col = 0; col < cols; col++, at++) {
@@ -406,9 +412,9 @@ function layerCorners(
       if (distance < glowDepth) {
         const t = 1 - distance / glowDepth
         const light = glow * t * t * t
-        r += (255 - r) * light
-        g += (255 - g) * light
-        b += (255 - b) * light
+        r += (red - r) * light
+        g += (green - g) * light
+        b += (blue - b) * light
       }
       out[to] = out[to]! + (r - out[to]!) * alpha
       out[to + 1] = out[to + 1]! + (g - out[to + 1]!) * alpha
@@ -499,6 +505,9 @@ function paintLayer(
   const glow = settings[7]!
   const glowDepth = settings[8]!
   const rim = settings[9]!
+  const lightRed = settings[10]!
+  const lightGreen = settings[11]!
+  const lightBlue = settings[12]!
   const nearest = Math.min(a, b, c, d)
   const hairline = hairlineOf(scale)
   const shaded = nearest < 0.5 && shadow > 0
@@ -542,9 +551,9 @@ function paintLayer(
           light = glow * t * t * t
         }
         if (distance < hairline) light += rim * (1 - (distance > 0 ? distance : 0) / hairline)
-        r += (255 - r) * light
-        g += (255 - g) * light
-        bl += (255 - bl) * light
+        r += (lightRed - r) * light
+        g += (lightGreen - g) * light
+        bl += (lightBlue - bl) * light
       }
       const cover = (distance >= 0.5 ? 1 : distance + 0.5) * alpha
       out[to] = red + (r - red) * cover

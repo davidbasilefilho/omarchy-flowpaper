@@ -55,10 +55,11 @@ export async function paintTheme(
 }
 
 /**
- * Paints the openings of downloaded themes at the rate of this computer's screen. The rest of a
- * wallpaper moves slowly enough to look the same on every screen.
+ * Paints again what this computer's screens show better than the downloaded files: the openings at
+ * the rate of the screen, and in HDR everything. The loops move slowly enough to look the same on
+ * every screen.
  */
-export async function paintOpenings(
+export async function paintAgain(
   themes: string[],
   { styles, codec, format }: Order,
 ): Promise<void> {
@@ -66,13 +67,17 @@ export async function paintOpenings(
     for (const theme of themes.filter(isTheme)) {
       let palette: string | undefined
       for (const scene of styles) {
-        const [, opening, loop] = filesOf(scene)
+        const files = filesOf(scene)
+        const [, opening, loop] = files
         const folder = wallpaperFolder(theme)
         // The person may have removed it in the meantime.
         if (!existsSync(join(folder, loop))) continue
-        await paintOnce({ theme, scene, codec, format }, folder, [opening], async () => {
+        const names = format.hdr ? files : [opening]
+        await paintOnce({ theme, scene, codec, format }, folder, names, async () => {
           palette ??= await downloadPalette(theme)
-          const [video] = await makeOpenings(pool, { theme, scene, palette }, [codec], format)
+          const subject = { theme, scene, palette }
+          if (format.hdr) return (await makeWallpaper(pool, subject, [codec], format))[0]!
+          const [video] = await makeOpenings(pool, subject, [codec], format)
           return { [opening]: video! }
         })
         console.log(`${theme}: ${scene}`)
@@ -81,18 +86,18 @@ export async function paintOpenings(
   })
 }
 
-/** Whether the openings that people download move less smoothly than this computer could show. */
-export const needsOpenings = ({ codec, format }: Order): boolean =>
-  format.introFps > INTRO_FPS && canEncode(codec)
+/** Whether this computer could show more than the files that people download. */
+export const canImprove = ({ codec, format }: Order): boolean =>
+  (format.hdr || format.introFps > INTRO_FPS) && canEncode(codec)
 
-/** The command that {@link startOpenings} gives this program. */
-export const OPENINGS = "openings"
+/** The command that {@link startPainting} gives this program. */
+export const PAINT_AGAIN = "paint-again"
 
 /**
- * Starts {@link paintOpenings} in a process of its own that goes on after this one. A second one
- * waits for the first. Returns whether it started.
+ * Starts {@link paintAgain} in a process of its own that goes on after this one. A second one waits
+ * for the first. Returns whether it started.
  */
-export async function startOpenings(themes: string[], order: Order): Promise<boolean> {
+export async function startPainting(themes: string[], order: Order): Promise<boolean> {
   // The compiled program is its own first argument. From the source, Bun runs the file.
   const program = Bun.main.startsWith("/$bunfs/")
     ? [process.execPath]
@@ -105,11 +110,11 @@ export async function startOpenings(themes: string[], order: Order): Promise<boo
   }
   const settings = Object.entries(environment).map(([name, value]) => `--setenv=${name}=${value}`)
   const { styles, codec } = order
-  const work = [OPENINGS, ...themes, "--style", styles.join(","), "--codec", codec]
+  const work = [PAINT_AGAIN, ...themes, "--style", styles.join(","), "--codec", codec]
   const lock = join(cacheFolder(), "lock")
   await Bun.write(lock, "")
   const { exitCode } =
-    await Bun.$`systemd-run --user --quiet --collect --property=CPUWeight=idle --description=${"Paint flowpaper openings"} ${settings} flock ${lock} ${program} ${work}`
+    await Bun.$`systemd-run --user --quiet --collect --property=CPUWeight=idle --description=${"Paint flowpaper wallpapers"} ${settings} flock ${lock} ${program} ${work}`
       .quiet()
       .nothrow()
   return exitCode === 0

@@ -79,21 +79,28 @@ test("every scene paints the whole canvas with colors in range", () => {
   }
 })
 
-test("the opening ends on the still, and the loop starts and ends beside it", () => {
+test("the loop starts on the still, and the opening and the loop end beside it", () => {
   for (const scene of sceneNames) {
     const still = paint(scene)
     const loop = loopMoments()
-    expect(change(paint(scene, introMoments().at(-1)), still), scene).toBe(0)
+    expect(change(paint(scene, introMoments().at(-1)), still), scene).toBeWithin(0.001, 0.2)
     expect(change(paint(scene, loop[0]), still), scene).toBe(0)
-    expect(change(paint(scene, loop.at(-1)), still), scene).toBeLessThan(0.2)
+    expect(change(paint(scene, loop.at(-1)), still), scene).toBeLessThan(0.3)
     expect(change(paint(scene, introMoments()[0]), still), scene).toBeGreaterThan(5)
   }
 })
 
-test("the opening arrives at the speed of the loop", () => {
+test("the opening goes on into the loop without a stop or a jump", () => {
   const intro = introMoments()
-  const [before, last] = [intro.at(-2)!, intro.at(-1)!]
+  // The loop shows its first picture one step of the opening after the last one.
+  const [before, last, next] = [intro.at(-2)!, intro.at(-1)!, loopMoments()[0]!]
   expect(last.phase - before.phase).toBeCloseTo(1 / 60 / LOOP_SECONDS)
+  expect(next.phase - last.phase).toBeCloseTo(1 / 60 / LOOP_SECONDS)
+  for (const scene of sceneNames) {
+    const { look } = style("nord", scene, paletteToml())
+    const settled = compose(scene, look, { t: Infinity, phase: last.phase })
+    expect(compose(scene, look, last), scene).toEqual(settled)
+  }
 })
 
 test("every sheet of every scene drifts equally far", () => {

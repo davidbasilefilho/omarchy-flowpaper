@@ -14,7 +14,7 @@ The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit ho
 
 ## Where things are
 
-The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for two things: the openings on screens faster than 60 Hz, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
+The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for three things: the openings on screens faster than 60 Hz, everything on screens in HDR mode, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
 
 | Path                     | What it does                                                |
 | ------------------------ | ----------------------------------------------------------- |
@@ -40,6 +40,8 @@ To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To a
 
 `bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all eleven.
 
+HDR is painted only on the person's computer. `style` leaves the colors as bright as the theme has them, `scenes.ts` adds light along the edges, and `pixels.ts` writes BT.2020 with the PQ curve, with white at 203 cd/m². The player moves white to where the person has it. `owe status` reports that as `hdr_white`, which is also how the program knows that the player shows HDR.
+
 On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per theme, and puts the archives in a release named after the content of `src/paint/`, such as `wallpapers-1a2b3c4d5e6f`. If that release exists, it paints nothing. The program has the name of its release built in, so keep the old ones: earlier versions still download from them.
 
 `bun run dev install` downloads from the release of the `src/paint/` you have committed, so it answers 404 until that release exists.
@@ -50,7 +52,7 @@ Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a 
 
 Branches are named `release/<version>/<type>/<change>`, and the one that sets the version is `release/<version>/version`. Versions stay at `0.Y.Z`. The version on `dev` must be higher than the one on `main`: `mise run bump:minor` or `mise run bump:patch` sets it.
 
-Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with the openings for its screen.
+Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with what its screen needs.
 
 ## Publishing
 
