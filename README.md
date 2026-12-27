@@ -42,13 +42,19 @@ The command is the same for a theme that you made, installed or changed. Its col
 
 The openings you download have 60 pictures per second. If your screen is faster, `install` paints them again on your computer, one for each time the screen refreshes, so they move as smoothly as the rest of your desktop. This needs the package `svt-av1`, which Omarchy has. It happens in the background after the command ends, on up to half of your processor, and gives way to everything else you run. Each opening is painted once and kept in `~/.cache/omarchy-flowpaper/`. Add `--no-paint` to keep the ones you downloaded.
 
+### HDR
+
+If your screen is in HDR mode, `install` paints the wallpapers again for it, in the same way and also in the background. They have the full colors of the theme, stronger than an ordinary screen can show, and light along the edges. White is as bright as you set it for your windows in Hyprland (`sdr_max_luminance`), and nothing is brighter than your screen (`max_luminance`). If you turn HDR on or off, run `install` again.
+
+This needs a graphics card that plays AV1, and a version of [OWE](https://github.com/omacom/owe), which plays Omarchy's wallpapers, that shows HDR. Omarchy does not have one yet. Until then you get the same wallpapers as on any other screen.
+
 ### AV1 or VP9
 
 The videos come in two formats, AV1 and VP9. AV1 looks a little better. The program checks whether your graphics card plays AV1. If it does, you get AV1, and if not, VP9. To choose yourself, add `--codec av1` or `--codec vp9`.
 
 ## How it works
 
-The wallpapers are painted by code, in TypeScript on [Bun](https://bun.com), and encoded with SVT-AV1 and libvpx. GitHub Actions does that and keeps the files in a [release](https://github.com/davidbasilefilho/omarchy-flowpaper/releases), so your computer downloads them. The openings for fast screens and the wallpapers of your own themes are painted on your computer, with the same code.
+The wallpapers are painted by code, in TypeScript on [Bun](https://bun.com), and encoded with SVT-AV1 and libvpx. GitHub Actions does that and keeps the files in a [release](https://github.com/davidbasilefilho/omarchy-flowpaper/releases), so your computer downloads them. What fast and HDR screens show better and the wallpapers of your own themes are painted on your computer, with the same code.
 
 To keep the style when the theme changes, `install` adds a small systemd unit, `omarchy-flowpaper-layout.path`, to your user. `remove --all` takes it away.
 

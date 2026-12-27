@@ -75,6 +75,21 @@ export async function screens(): Promise<Screen[]> {
   }
 }
 
+/**
+ * Whether a screen is in HDR mode and Omarchy's wallpaper player shows HDR videos on it. A player
+ * that cannot does not report the brightness of white.
+ */
+export async function showsHdr(): Promise<boolean> {
+  try {
+    const player: unknown = await Bun.$`owe status`.quiet().json()
+    return (
+      typeof player === "object" && player !== null && Number(Reflect.get(player, "hdr_white")) > 0
+    )
+  } catch {
+    return false
+  }
+}
+
 /** More pictures per second than this ask too much of many graphics cards. */
 const FASTEST = 240
 
@@ -84,7 +99,7 @@ const FASTEST = 240
  * fills the largest screen, up to what Omarchy shows. Without a screen to look at, it is the video
  * that people download.
  */
-export function videoFormat(all: Screen[]): VideoFormat {
+export function videoFormat(all: Screen[], hdr = false): VideoFormat {
   if (all.length === 0) return ANY_SCREEN
   const rate = Math.round(Math.max(60, ...all.map(({ refreshRate }) => refreshRate)))
   const needed = Math.max(
@@ -93,7 +108,7 @@ export function videoFormat(all: Screen[]): VideoFormat {
   )
   // The painter works in cells of 8 pixels, and 72 lines of a 16:9 picture keep both sides whole.
   const height = Math.min(1440, Math.ceil(needed / 72) * 72)
-  return { width: (height / 9) * 16, height, introFps: rate / Math.ceil(rate / FASTEST) }
+  return { width: (height / 9) * 16, height, introFps: rate / Math.ceil(rate / FASTEST), hdr }
 }
 
 /** How many processor cores painting may keep busy: half of them, and never more than eight. */

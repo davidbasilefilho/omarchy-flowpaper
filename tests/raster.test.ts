@@ -24,6 +24,7 @@ const sheet = (curve: number[], over: Partial<Layer> = {}): Layer => ({
   gx: 0,
   gy: 0,
   alpha: 1,
+  light: [255, 255, 255],
   shadow: 0,
   shadowReach: 0.1,
   glow: 0,

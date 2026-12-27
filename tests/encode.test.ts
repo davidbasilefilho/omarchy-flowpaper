@@ -9,7 +9,7 @@ import { av1Encoder, hasAv1Encoder } from "../src/paint/encode/av1"
 import { webp } from "../src/paint/encode/image"
 import { mp4 } from "../src/paint/encode/mp4"
 import { hasVp9Encoder, vp9Encoder } from "../src/paint/encode/vp9"
-import { toEightBits, yuv10 } from "../src/paint/pixels"
+import { pq, toEightBits, toPq, yuv10 } from "../src/paint/pixels"
 import { write } from "./canvas"
 
 const WIDTH = 256
@@ -24,18 +24,19 @@ const picture = (frame: number) => {
   return pixels
 }
 
-const converted = (frame: number, depth: 8 | 10) => {
-  const samples = write(yuv10(WIDTH, HEIGHT), picture(frame), WIDTH, HEIGHT)
+const converted = (frame: number, depth: 8 | 10, hdr = false) => {
+  const samples = write(yuv10(WIDTH, HEIGHT, undefined, hdr), picture(frame), WIDTH, HEIGHT)
   return depth === 10 ? samples : toEightBits(samples, WIDTH)
 }
 
-const encode = (codec: Codec) => {
+const encode = (codec: Codec, hdr = false) => {
   const encoder = (codec === "av1" ? av1Encoder : vp9Encoder)({
     width: WIDTH,
     height: HEIGHT,
     fps: 30,
+    hdr,
   })
-  for (let i = 0; i < FRAMES; i++) encoder.add(converted(i, codec === "av1" ? 10 : 8))
+  for (let i = 0; i < FRAMES; i++) encoder.add(converted(i, codec === "av1" ? 10 : 8, hdr))
   return encoder.finish()
 }
 
@@ -47,20 +48,26 @@ const available: Record<Codec, boolean> = {
 }
 const canDecode = required || (Bun.which("ffmpeg") !== null && Bun.which("ffprobe") !== null)
 
-for (const codec of codecs) {
-  test.skipIf(!available[codec])(`${codec} gives one sample per picture`, () => {
-    const { samples } = encode(codec)
+const videos = [
+  ...codecs.map((codec) => ({ codec, hdr: false })),
+  { codec: "av1", hdr: true },
+] as const
+
+for (const { codec, hdr } of videos) {
+  const name = hdr ? `${codec} in HDR` : codec
+  test.skipIf(!available[codec])(`${name} gives one sample per picture`, () => {
+    const { samples } = encode(codec, hdr)
     expect(samples).toHaveLength(FRAMES)
     for (const sample of samples) expect(sample.length).toBeGreaterThan(0)
   })
 
   test.skipIf(!available[codec] || !canDecode)(
-    `${codec} plays back what went in`,
+    `${name} plays back what went in`,
     async () => {
       const folder = await mkdtemp(join(tmpdir(), "flowpaper-"))
       const file = join(folder, "video.mp4")
       try {
-        await Bun.write(file, mp4(encode(codec)))
+        await Bun.write(file, mp4(encode(codec, hdr)))
         const probe = Bun.spawnSync([
           "ffprobe",
           "-v",
@@ -79,7 +86,15 @@ for (const codec of codecs) {
               height: HEIGHT,
               pix_fmt: codec === "av1" ? "yuv420p10le" : "yuv420p",
               color_range: "tv",
-              color_space: "bt709",
+              color_space: hdr ? "bt2020nc" : "bt709",
+              color_transfer: hdr ? "smpte2084" : "bt709",
+              color_primaries: hdr ? "bt2020" : "bt709",
+              ...(hdr && {
+                side_data_list: [
+                  { max_luminance: "3250000/10000" },
+                  { max_content: 325, max_average: 203 },
+                ],
+              }),
               r_frame_rate: "30/1",
               nb_read_frames: String(FRAMES),
             },
@@ -101,7 +116,7 @@ for (const codec of codecs) {
         const got = new Uint16Array(new Uint8Array(decoded.stdout).buffer)
         const size = WIDTH * HEIGHT * 1.5
         for (const frame of [0, FRAMES - 1]) {
-          const want = converted(frame, 10)
+          const want = converted(frame, 10, hdr)
           let off = 0
           for (let i = 0; i < size; i++) off += Math.abs(got[frame * size + i]! - want[i]!)
           expect(off / size, `picture ${frame}`).toBeLessThan(8)
@@ -113,6 +128,17 @@ for (const codec of codecs) {
     30_000,
   )
 }
+
+test("HDR keeps the light of a color and holds more than white", () => {
+  const colors = new Float32Array([255, 255, 255, 128, 128, 128, 0, 0, 0, 313.2, 313.2, 313.2])
+  toPq(colors)
+  const signals = [203, 203 * 0.21586, 0, 203 * 1.6].map((light) => 255 * pq(light / 10_000))
+  for (const [i, signal] of signals.entries())
+    for (const channel of [0, 1, 2])
+      expect(Math.abs(colors[i * 3 + channel]! - signal)).toBeLessThan(0.2)
+  // 58% is where the standard puts white (ITU-R BT.2408).
+  expect(signals[0]! / 255).toBeCloseTo(0.58, 2)
+})
 
 test("the wrong sample size is refused", () => {
   if (available.av1)
