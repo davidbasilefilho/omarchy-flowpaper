@@ -17,6 +17,8 @@ export interface Subject {
   scene: SceneName
   /** The theme's `colors.toml`. */
   palette: string
+  /** Whether to paint for screens in HDR mode. */
+  hdr?: boolean
 }
 
 /** One picture to paint, in one or more formats. */
@@ -34,11 +36,11 @@ export interface Job extends Subject {
 
 const styles = new Map<string, Styled & { table: Float32Array }>()
 
-function styleOf({ theme, scene, palette }: Subject) {
-  const key = `${theme}/${scene}/${palette}`
+function styleOf({ theme, scene, palette, hdr = false }: Subject) {
+  const key = `${theme}/${scene}/${hdr}/${palette}`
   let found = styles.get(key)
   if (!found) {
-    const styled = style(theme, scene, palette)
+    const styled = style(theme, scene, palette, hdr)
     found = { ...styled, table: gradient(styled.background) }
     styles.set(key, found)
   }
@@ -57,7 +59,7 @@ self.addEventListener("message", ({ data }: MessageEvent<Job>) => {
   // The picture for the videos is painted once, in 10 bits, whatever they need.
   const video =
     data.formats.some((format) => format !== "rgb") &&
-    paint(yuv10(width, height, memory(width * height * 3)))
+    paint(yuv10(width, height, memory(width * height * 3), data.hdr))
   const pictures = data.formats.map((format) => {
     if (!(video instanceof Uint16Array)) return paint(rgb(width, height))
     return format === "yuv8" ? toEightBits(video, width, memory(width * height * 1.5)) : video

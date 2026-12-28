@@ -2,9 +2,11 @@ import { dlopen, ptr, read } from "bun:ffi"
 
 import {
   address,
+  BT2020_COLORS,
   check,
   copyFrom,
   cString,
+  HDR_LIGHT,
   pointer,
   type VideoEncoder,
   type VideoFormat,
@@ -26,6 +28,16 @@ const CONFIGURATION_SIZE = 4096
 const INVALID_PICTURE = 255
 const END_OF_STREAM = 1
 const EMPTY_QUEUE = 0x80002033
+
+/** What tells a player how bright and colorful an HDR video is, as SVT-AV1 reads it. */
+function hdrSettings(): [name: string, value: string][] {
+  const [green, blue, red, white] = BT2020_COLORS.map(([x, y]) => `(${x},${y})`)
+  const { brightest, average, darkest } = HDR_LIGHT
+  return [
+    ["mastering-display", `G${green}B${blue}R${red}WP${white}L(${brightest},${darkest})`],
+    ["content-light", `${brightest},${average}`],
+  ]
+}
 
 const open = () =>
   dlopen(LIBRARY, {
@@ -67,14 +79,14 @@ export function hasAv1Encoder(): boolean {
  */
 export function av1Encoder(format: VideoFormat): VideoEncoder {
   const svt = open()
-  const { width, height, fps } = format
+  const { width, height, fps, hdr = false } = format
   const luma = width * height
   const slot = new BigUint64Array(1)
   const configuration = new Uint8Array(CONFIGURATION_SIZE)
   silence()
   check("svt_av1_enc_init_handle", svt.svt_av1_enc_init_handle(ptr(slot), ptr(configuration)))
   const encoder = pointer(slot[0])
-  const settings: [name: string, value: number][] = [
+  const settings: [name: string, value: number | string][] = [
     ["width", width],
     ["height", height],
     ["fps-num", fps],
@@ -91,10 +103,12 @@ export function av1Encoder(format: VideoFormat): VideoEncoder {
     ["lookahead", 8],
     // One key frame: the loop only ever restarts from the beginning.
     ["keyint", -1],
-    ["color-primaries", 1],
-    ["transfer-characteristics", 1],
-    ["matrix-coefficients", 1],
+    // BT.2020 with the PQ curve, or BT.709.
+    ["color-primaries", hdr ? 9 : 1],
+    ["transfer-characteristics", hdr ? 16 : 1],
+    ["matrix-coefficients", hdr ? 9 : 1],
     ["color-range", 0],
+    ...(hdr ? hdrSettings() : []),
   ]
   for (const [name, value] of settings) {
     const status = svt.svt_av1_enc_parse_parameter(

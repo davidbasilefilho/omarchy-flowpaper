@@ -12,7 +12,7 @@ export interface Output {
    * `corners`; the right ones follow them. Colors are red, green and blue, 0 to 255.
    */
   blend(x0: number, y0: number, corners: Float32Array, above: number, below: number): void
-  /** Fills a cell with its own pixels. */
+  /** Fills a cell with its own pixels, which it may change. */
   copy(x0: number, y0: number, cell: Float32Array): void
 }
 
@@ -82,12 +82,68 @@ export function rgb(width: number, height: number): Output {
   }
 }
 
-// Video is planar 4:2:0 in BT.709 limited range.
+// Video is planar 4:2:0 in limited range. BT.709 for SDR:
 const luma = (r: number, g: number, b: number) => 16 + 0.182586 * r + 0.614231 * g + 0.062007 * b
 const blueness = (r: number, g: number, b: number) =>
   128 - 0.100644 * r - 0.338572 * g + 0.439216 * b
 const redness = (r: number, g: number, b: number) =>
   128 + 0.439216 * r - 0.398942 * g - 0.040274 * b
+
+const BT709 = { luma, blueness, redness }
+
+/** BT.2020, for HDR. */
+const BT2020 = {
+  luma: (r: number, g: number, b: number) => 16 + 0.225613 * r + 0.582282 * g + 0.050928 * b,
+  blueness: (r: number, g: number, b: number) => 128 - 0.122655 * r - 0.31656 * g + 0.439216 * b,
+  redness: (r: number, g: number, b: number) => 128 + 0.439216 * r - 0.40389 * g - 0.035326 * b,
+}
+
+/** The light of white in HDR video, and of the brightest color its curve can hold, in cd/m². */
+const [WHITE, PQ_PEAK] = [203, 10_000]
+/** The PQ curve: light, as a part of its peak, to a signal of 0 to 1. */
+export const pq = (part: number): number => {
+  const y = part ** 0.1593017578125
+  return ((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y)) ** 78.84375
+}
+
+const STEPS = 4096
+/** A function as a table of evenly spaced values, for 0 up to `end`. */
+const tabulate = (end: number, value: (x: number) => number) =>
+  Float64Array.from({ length: STEPS + 2 }, (_, i) => value((i / STEPS) * end))
+/** The brightest painted color, as a multiple of white with gamma, and its light. */
+const BRIGHTEST = 3
+const lightOf = tabulate(BRIGHTEST, (c) =>
+  c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+)
+const MOST_LIGHT = lightOf[STEPS]!
+/** The signal, 0 to 255, for the fourth root of the light, where the curve is almost straight. */
+const signalOf = tabulate(MOST_LIGHT ** 0.25, (root) => 255 * pq((root ** 4 * WHITE) / PQ_PEAK))
+
+function light(color: number): number {
+  const at = Math.min(STEPS, (Math.abs(color) / 255) * (STEPS / BRIGHTEST))
+  const i = at | 0
+  const value = lightOf[i]! + (lightOf[i + 1]! - lightOf[i]!) * (at - i)
+  return color < 0 ? -value : value
+}
+
+function signal(amount: number): number {
+  if (amount <= 0) return 0
+  const at = Math.min(STEPS, Math.sqrt(Math.sqrt(amount / MOST_LIGHT)) * STEPS)
+  const i = at | 0
+  return signalOf[i]! + (signalOf[i + 1]! - signalOf[i]!) * (at - i)
+}
+
+/** Turns painted colors into BT.2020 colors with the PQ curve, 0 to 255, in place. */
+export function toPq(colors: Float32Array): void {
+  for (let i = 0; i < colors.length; i += 3) {
+    const r = light(colors[i]!)
+    const g = light(colors[i + 1]!)
+    const b = light(colors[i + 2]!)
+    colors[i] = signal(0.627404 * r + 0.329283 * g + 0.043313 * b)
+    colors[i + 1] = signal(0.069097 * r + 0.91954 * g + 0.011362 * b)
+    colors[i + 2] = signal(0.016391 * r + 0.088013 * g + 0.895595 * b)
+  }
+}
 
 /**
  * Writes `count` samples of 10 bits that change evenly, two at a time. `pairs` is a view of the
@@ -106,13 +162,16 @@ function fill(pairs: Uint32Array, start: number, count: number, first: number, s
 
 /**
  * 10-bit video. Its steps are fine enough to need no noise. Every sample is written, so `buffer`
- * can hold an older picture of the same size.
+ * can hold an older picture of the same size. For HDR, it is BT.2020 with the PQ curve.
  */
 export function yuv10(
   width: number,
   height: number,
   buffer: ArrayBuffer = new ArrayBuffer(width * height * 3),
+  hdr = false,
 ): Output {
+  const { luma: toLuma, blueness: toBlueness, redness: toRedness } = hdr ? BT2020 : BT709
+  const four = new Float32Array(12)
   const size = width * height
   const out = new Uint16Array(buffer)
   const pairs = new Uint32Array(out.buffer)
@@ -122,13 +181,18 @@ export function yuv10(
     blend(x0, y0, corners, above, below) {
       const bottom = Math.min(height, y0 + CELL) - y0
       const right = Math.min(width, x0 + CELL) - x0
-      // The conversion is linear, so it is enough to convert the corners.
+      // The conversion is linear, so it is enough to convert the corners. The PQ curve is not, but
+      // over one cell it is as good as straight.
+      for (let i = 0; i < 6; i++) {
+        four[i] = corners[above + i]!
+        four[i + 6] = corners[below + i]!
+      }
+      if (hdr) toPq(four)
       for (let i = 0; i < 4; i++) {
-        const from = (i < 2 ? above : below) + (i % 2) * 3
-        const [r, g, b] = [corners[from]!, corners[from + 1]!, corners[from + 2]!]
-        line[i] = 4 * luma(r, g, b) + 0.5
-        line[i + 4] = 4 * blueness(r, g, b) + 0.5
-        line[i + 8] = 4 * redness(r, g, b) + 0.5
+        const [r, g, b] = [four[i * 3]!, four[i * 3 + 1]!, four[i * 3 + 2]!]
+        line[i] = 4 * toLuma(r, g, b) + 0.5
+        line[i + 4] = 4 * toBlueness(r, g, b) + 0.5
+        line[i + 8] = 4 * toRedness(r, g, b) + 0.5
       }
       for (let y = 0; y < bottom; y++) {
         const t = (y + 0.5) / CELL
@@ -149,12 +213,13 @@ export function yuv10(
       }
     },
     copy(x0, y0, cell) {
+      if (hdr) toPq(cell)
       const bottom = Math.min(height, y0 + CELL) - y0
       const right = Math.min(width, x0 + CELL) - x0
       for (let y = 0; y < bottom; y++) {
         const to = (y0 + y) * width + x0
         for (let x = 0, from = y * CELL * 3; x < right; x++, from += 3)
-          out[to + x] = 4 * luma(cell[from]!, cell[from + 1]!, cell[from + 2]!) + 0.5
+          out[to + x] = 4 * toLuma(cell[from]!, cell[from + 1]!, cell[from + 2]!) + 0.5
       }
       for (let y = 0; y < bottom; y += 2) {
         const to = size + ((y0 + y) / 2) * (width / 2) + x0 / 2
@@ -164,8 +229,8 @@ export function yuv10(
           const r = (cell[i]! + cell[i + 3]! + cell[j]! + cell[j + 3]!) / 4
           const g = (cell[i + 1]! + cell[i + 4]! + cell[j + 1]! + cell[j + 4]!) / 4
           const b = (cell[i + 2]! + cell[i + 5]! + cell[j + 2]! + cell[j + 5]!) / 4
-          out[to + x / 2] = 4 * blueness(r, g, b) + 0.5
-          out[to + x / 2 + size / 4] = 4 * redness(r, g, b) + 0.5
+          out[to + x / 2] = 4 * toBlueness(r, g, b) + 0.5
+          out[to + x / 2 + size / 4] = 4 * toRedness(r, g, b) + 0.5
         }
       }
     },

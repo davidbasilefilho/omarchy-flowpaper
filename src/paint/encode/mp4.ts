@@ -1,4 +1,4 @@
-import type { EncodedVideo } from "./native"
+import { BT2020_COLORS, type EncodedVideo, HDR_LIGHT } from "./native"
 
 type Part = Uint8Array | number[]
 
@@ -85,11 +85,29 @@ function av1Configuration(first: Uint8Array): Uint8Array {
 /** `vpcC`: profile 0, level 5.1, 8 bits, 4:2:0, BT.709 in limited range. */
 const vp9Configuration = () => fullBox("vpcC", 1 << 24, [0, 51, (8 << 4) | (1 << 1), 1, 1, 1, 0, 0])
 
+/** Which colors the samples stand for, and for HDR also how much light the video holds at most. */
+function colors(hdr: boolean): Uint8Array {
+  const [primaries, curve, matrix] = hdr ? [9, 16, 9] : [1, 1, 1]
+  const kind = box("colr", ascii("nclx"), u16(primaries), u16(curve), u16(matrix), [0])
+  if (!hdr) return kind
+  const { brightest, average, darkest } = HDR_LIGHT
+  return join([
+    kind,
+    box(
+      "mdcv",
+      BT2020_COLORS.flat().flatMap((value) => u16(Math.round(value * 50_000))),
+      u32(brightest * 10_000),
+      u32(darkest * 10_000),
+    ),
+    box("clli", u16(brightest), u16(average)),
+  ])
+}
+
 /** Puts a stream in an MP4 file that a player can start before it has read the whole file. */
 export function mp4({ codec, format, samples }: EncodedVideo): Uint8Array {
   const first = samples[0]
   if (!first) throw new Error("A video needs at least one picture")
-  const { width, height, fps } = format
+  const { width, height, fps, hdr = false } = format
   const data = codec === "av1" ? samples.map(withoutDelimiters) : samples
   const count = data.length
   const milliseconds = Math.round((count * 1000) / fps)
@@ -110,7 +128,7 @@ export function mp4({ codec, format, samples }: EncodedVideo): Uint8Array {
     u16(24),
     u16(0xffff),
     configuration,
-    box("colr", ascii("nclx"), u16(1), u16(1), u16(1), [0]),
+    colors(hdr),
   )
 
   /** The headers, with every picture in one run of bytes that starts at `offset`. */

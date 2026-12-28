@@ -5,17 +5,20 @@ export const INTRO_FPS = 60
 /** Pictures per second of the loop, whose motion is slow. */
 export const LOOP_FPS = 30
 /** Length of the loop. */
-export const LOOP_SECONDS = 10
+export const LOOP_SECONDS = 7
 
 /** The still picture: everything in place, at the start of the loop. */
 export const SETTLED: Moment = { t: Infinity, phase: 0 }
 
-/** The opening. Its last picture is the still, already moving at the speed the loop starts with. */
+/**
+ * The opening. It ends one picture before the still, at the speed of the loop, which goes on from
+ * the still. No picture is shown twice, so the motion does not stop in between.
+ */
 export function introMoments(fps: number = INTRO_FPS): Moment[] {
   const count = INTRO_SECONDS * fps
   return Array.from({ length: count }, (_, i) => ({
-    t: i === count - 1 ? Infinity : i / fps,
-    phase: (i - (count - 1)) / fps / LOOP_SECONDS,
+    t: i / fps,
+    phase: (i - count) / fps / LOOP_SECONDS,
   }))
 }
 

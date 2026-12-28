@@ -1,5 +1,5 @@
 import type { SceneName } from "./catalog"
-import { gradient, lift, mix, type RGB } from "./color"
+import { brightness, gradient, intensify, lift, mix, type RGB } from "./color"
 import type { Layer } from "./raster"
 
 /** Width of the picture in units of its height. */
@@ -22,6 +22,8 @@ export interface Look {
   /** What lies behind all of them. */
   background: RGB
   light: boolean
+  /** Whether to paint for an HDR screen, with light and colors that sRGB does not have. */
+  hdr: boolean
 }
 
 /** Length of the opening animation. */
@@ -34,11 +36,11 @@ const [START, GROW] = [0.1, 4.8]
  */
 const FAN = 0.25
 
-const easeOut = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3)
-const easeInOut = (x: number) =>
-  x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2
-/** Quick but not abrupt start, and a long landing that slows down to the pace of the loop. */
-const ease = (x: number) => easeOut(0.35 * easeInOut(x) + 0.65 * Math.min(1, Math.max(0, x)))
+/**
+ * Quick but not abrupt start, and a long landing: every moment is slower than the one before by
+ * about the same share, until only the pace of the loop is left.
+ */
+const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 4 * (1 + 4 * x))
 
 /** How far the opening is: 0 before it, 1 once everything is in place. */
 const grow = (m: Moment) => ease((m.t - START) / GROW)
@@ -192,11 +194,23 @@ function paintOver(color: RGB, below: RGB, thinnest: number): { base: RGB; alpha
 const SHADOW = 0.045
 
 const tables = new Map<string, Float32Array>()
-const table = (stops: RGB[]) => {
-  const key = stops.join("|")
+const table = (stops: RGB[], vivid: number) => {
+  const key = `${vivid}|${stops.join("|")}`
   let lut = tables.get(key)
-  if (!lut) tables.set(key, (lut = gradient(stops)))
+  if (!lut) tables.set(key, (lut = gradient(stops, vivid)))
   return lut
+}
+
+/** How much stronger the colors of a sheet are in HDR. */
+const VIVID = 1.25
+/** How much more light than the sheet its edge has in HDR, and the most it can have, in whites. */
+const [BRIGHTER, BRIGHTEST] = [8, 1.6]
+
+/** The light along an edge, 0 to 255. In HDR it has the color of the sheet, brighter than white. */
+function edgeLight(look: Look, base: RGB): [number, number, number] {
+  if (!look.hdr) return [255, 255, 255]
+  const [r, g, b] = intensify(base, VIVID, Math.min(BRIGHTER, BRIGHTEST / brightness(base)))
+  return [r * 255, g * 255, b * 255]
 }
 
 function sheet(look: Look, base: RGB, curve: Float64Array, alpha: number, gx: number): Layer {
@@ -207,7 +221,7 @@ function sheet(look: Look, base: RGB, curve: Float64Array, alpha: number, gx: nu
   return {
     curve,
     closed: true,
-    lut: table([bright, base, deep]),
+    lut: table([bright, base, deep], look.hdr ? VIVID : 1),
     g0: gx < 0 ? 0.4 : -0.05,
     gd: 0.75,
     gx,
@@ -216,9 +230,10 @@ function sheet(look: Look, base: RGB, curve: Float64Array, alpha: number, gx: nu
     // Just enough to lift a sheet off the ones below it. A thin bright line draws the edge, as in Ristretto's own wallpaper.
     shadow: look.light ? SHADOW / 4 : SHADOW,
     shadowReach: 0.035,
-    glow: 0,
-    glowDepth: 0.05,
-    rim: look.light ? 0.5 : 0.08,
+    light: edgeLight(look, base),
+    glow: look.hdr ? 0.12 : 0,
+    glowDepth: look.hdr ? 0.07 : 0.05,
+    rim: look.hdr ? 0.9 : look.light ? 0.5 : 0.08,
   }
 }
 

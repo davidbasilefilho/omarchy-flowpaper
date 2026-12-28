@@ -8,8 +8,11 @@ export function hex(color: string): RGB {
 }
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-const toGamma = (c: number) =>
-  c <= 0 ? 0 : c >= 1 ? 1 : c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055
+/** The gamma of sRGB carried on past black and white, for colors that only an HDR screen shows. */
+const toFarGamma = (c: number) =>
+  Math.sign(c) *
+  (Math.abs(c) <= 0.0031308 ? Math.abs(c) * 12.92 : 1.055 * Math.abs(c) ** (1 / 2.4) - 0.055)
+const toGamma = (c: number) => (c <= 0 ? 0 : c >= 1 ? 1 : toFarGamma(c))
 
 function toOklab([r, g, b]: RGB): RGB {
   const [R, G, B] = [toLinear(r), toLinear(g), toLinear(b)]
@@ -58,6 +61,20 @@ export function lift(c: RGB, amount: number): RGB {
   return fromOklab([Math.min(1, Math.max(0, L + amount)), a, b])
 }
 
+/** How much light a color gives off, from 0 for black to 1 for white. */
+export const brightness = ([r, g, b]: RGB): number =>
+  0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
+
+/**
+ * A color for an HDR screen: `vivid` times as strong and `bright` times as much light. It can lie
+ * outside 0 to 1.
+ */
+export function intensify(c: RGB, vivid: number, bright = 1): RGB {
+  const [L, a, b] = toOklab(c)
+  const [red, green, blue] = oklabToLinear([L, a * vivid, b * vivid])
+  return [toFarGamma(red * bright), toFarGamma(green * bright), toFarGamma(blue * bright)]
+}
+
 /**
  * Brings the lightness of a color closer to that of another, keeping `keep` of the way between
  * them. A vivid color loses strength only as far as a screen cannot show it that dark, so its hue
@@ -89,14 +106,18 @@ export function resample(colors: RGB[], count: number): RGB[] {
 /** Number of colors in a {@link gradient} table: enough to read it without blending two entries. */
 export const LUT_SIZE = 4096
 
-/** A gradient as a flat table of 0..255 floats, sampled in OKLab. */
-export function gradient(stops: RGB[]): Float32Array {
+/**
+ * A gradient as a flat table of 0..255 floats, sampled in OKLab. With `vivid`, its colors are that
+ * much stronger than sRGB has them, for HDR.
+ */
+export function gradient(stops: RGB[], vivid = 1): Float32Array {
   const lut = new Float32Array(LUT_SIZE * 3)
   for (let i = 0; i < LUT_SIZE; i++) {
     const p = (i / (LUT_SIZE - 1)) * (stops.length - 1)
     const k = Math.min(stops.length - 2, Math.floor(p))
     const f = p - k
-    const c = mix(stops[k]!, stops[k + 1]!, f * f * (3 - 2 * f))
+    const mixed = mix(stops[k]!, stops[k + 1]!, f * f * (3 - 2 * f))
+    const c = vivid === 1 ? mixed : intensify(mixed, vivid)
     for (let j = 0; j < 3; j++) lut[i * 3 + j] = c[j]! * 255
   }
   return lut

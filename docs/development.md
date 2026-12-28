@@ -14,7 +14,7 @@ The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit ho
 
 ## Where things are
 
-The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for two things: the openings on screens faster than 60 Hz, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
+The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for three things: the openings on screens faster than 60 Hz, everything on screens in HDR mode, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
 
 | Path                     | What it does                                                |
 | ------------------------ | ----------------------------------------------------------- |
@@ -40,17 +40,19 @@ To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To a
 
 `bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all eleven.
 
+HDR is painted only on the person's computer. `style` leaves the colors as bright as the theme has them, `scenes.ts` adds light along the edges, and `pixels.ts` writes BT.2020 with the PQ curve, with white at 203 cd/m². The player moves white to where the person has it. `owe status` reports that as `hdr_white`, which is also how the program knows that the player shows HDR.
+
 On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per theme, and puts the archives in a release named after the content of `src/paint/`, such as `wallpapers-1a2b3c4d5e6f`. If that release exists, it paints nothing. The program has the name of its release built in, so keep the old ones: earlier versions still download from them.
 
 `bun run dev install` downloads from the release of the `src/paint/` you have committed, so it answers 404 until that release exists.
 
 ## Branches and versions
 
-Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a pull request title is a [Conventional Commit](https://www.conventionalcommits.org).
+Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a pull request title is a [Conventional Commit](https://www.conventionalcommits.org). The [`check-pull-request`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/check-pull-request.md) action of Worker App checks the title, and that only `dev` goes to `main`.
 
 Branches are named `release/<version>/<type>/<change>`, and the one that sets the version is `release/<version>/version`. Versions stay at `0.Y.Z`. The version on `dev` must be higher than the one on `main`: `mise run bump:minor` or `mise run bump:patch` sets it.
 
-Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with the openings for its screen.
+Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with what its screen needs.
 
 ## Publishing
 
@@ -61,12 +63,16 @@ Every new version updates the wallpapers of all the themes that Omarchy ships, w
 
 npm trusts the two workflows by file name and environment (`npm-dev` and `npm-stable`), so no token is stored. If you rename one, add it again with `npm trust github`.
 
+After npm has the package, the [`release`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/release.md) action of Worker App makes the tag and the GitHub release, with the package in it.
+
 ### Reconcile
 
-After a release, `reconcile.yml` merges `main` back into `dev`, which keeps the next release free of conflicts. It pushes as a GitHub App, because `dev` takes no other push. To set it up:
+After a release, `reconcile.yml` merges `main` back into `dev` with the [`squash-reconcile`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/squash-reconcile.md) action of Worker App, which keeps the next release free of conflicts. After a push to `dev`, it also updates the open pull requests that hold work already squashed.
 
-1. Create or reuse a GitHub App with write access to contents and workflows, and install it on this repository.
-2. Add its `APP_CLIENT_ID` and `APP_PRIVATE_KEY` as secrets of the `reconcile` environment.
-3. Add the App to the bypass list of the `dev` ruleset.
+It pushes as a GitHub App, `worker-app-code`, because `dev` takes no other push. The App's credentials are in the `reconcile` environment, which only `main` and `dev` can use, and the App is on the bypass list of the `dev` ruleset. The [setup guide](https://github.com/davidbasilefilho/worker-app/blob/main/docs/setup.md) has every step.
 
-Until then, the workflow fails after each release and says so.
+### Settings
+
+The merge settings and the rulesets are in `.github/settings.json`. After a push to `main`, and once a week, `settings.yml` compares them with GitHub through the [`apply-settings`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/apply-settings.md) action of Worker App and shows each difference in the summary of the run. Nothing changes until the run is approved in the `settings` environment. Change the file, not the settings on GitHub.
+
+A tag of a release, of the program or of the wallpapers, can be created but not moved or deleted.

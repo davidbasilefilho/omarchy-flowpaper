@@ -5,7 +5,24 @@ export interface VideoFormat {
   width: number
   height: number
   fps: number
+  /** Whether the pictures are BT.2020 with the PQ curve instead of BT.709. */
+  hdr?: boolean
 }
+
+/**
+ * The most light that a point and a whole picture of an HDR video have, in cd/m². White is 203, and
+ * the painted edges go up to 1.6 times that. A strong color counts by its light, not by its
+ * strongest channel, which can be higher: players fit the video into the screen by these numbers,
+ * and higher ones would make them darken white.
+ */
+export const HDR_LIGHT = { brightest: 325, average: 203, darkest: 0.0001 }
+/** The colors that BT.2020 can hold: x and y of its green, blue, red and white. */
+export const BT2020_COLORS = [
+  [0.17, 0.797],
+  [0.131, 0.046],
+  [0.708, 0.292],
+  [0.3127, 0.329],
+] as const
 
 /** A finished stream: one sample per picture, in display order, ready for an MP4 file. */
 export interface EncodedVideo {
@@ -16,7 +33,7 @@ export interface EncodedVideo {
 
 /** Takes pictures one by one and returns the whole stream at the end. */
 export interface VideoEncoder {
-  /** Planar 4:2:0 samples in BT.709 limited range: Y, then U, then V. */
+  /** Planar 4:2:0 samples in limited range: Y, then U, then V. */
   add(picture: Uint8Array | Uint16Array): void
   finish(): EncodedVideo
 }

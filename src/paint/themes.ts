@@ -313,21 +313,28 @@ export function parsePalette(toml: string): { light: boolean; colors: Palette } 
 
 /**
  * How much of their light over the background the sheets of a dark theme keep, so they do not
- * glare.
+ * glare. In HDR they keep all of it, because the person sets how bright white is.
  */
 const DIMMED = 0.78
 
-/** Arranges a theme's colors for a scene. */
-export function style(theme: ThemeName | undefined, scene: SceneName, toml: string): Styled {
+/** Arranges a theme's colors for a scene, on an ordinary screen or in HDR. */
+export function style(
+  theme: ThemeName | undefined,
+  scene: SceneName,
+  toml: string,
+  hdr = false,
+): Styled {
   const { light, colors: p } = parsePalette(toml)
   const arranged = theme ? designs[theme](p) : arrange(p, light)
-  const colors = light ? arranged : arranged.map((color) => dim(color, p.background!, DIMMED))
+  const colors =
+    light || hdr ? arranged : arranged.map((color) => dim(color, p.background!, DIMMED))
   return {
     look: {
       sheets: resample(colors, colorsOf(scene)),
       shade: light ? mix(p.foreground!, p.background!, 0.45) : p.darker_background!,
       background: p.background!,
       light,
+      hdr,
     },
     background: light
       ? [p.background!, p.background!, p.dark_background!]

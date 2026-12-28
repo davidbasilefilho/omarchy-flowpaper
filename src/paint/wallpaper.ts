@@ -10,15 +10,23 @@ import type { Subject } from "./worker"
 
 const STILL = { width: 3840, height: 2160 }
 
-/** The size of the videos and how fast the opening runs. */
+/** How the videos of a wallpaper are made. */
 export interface VideoFormat {
   width: number
   height: number
   /** Pictures per second of the opening. */
   introFps: number
+  /** Whether they are for screens in HDR mode. Only AV1 can be. */
+  hdr: boolean
 }
+
 /** What the wallpapers that people download have. */
-export const ANY_SCREEN: VideoFormat = { width: 2560, height: 1440, introFps: INTRO_FPS }
+export const ANY_SCREEN: VideoFormat = {
+  width: 2560,
+  height: 1440,
+  introFps: INTRO_FPS,
+  hdr: false,
+}
 
 const ENCODERS = { av1: av1Encoder, vp9: vp9Encoder }
 
@@ -50,14 +58,27 @@ async function videos(
   wanted: readonly Codec[],
   fps: number,
   moments: Moment[],
-  { width, height }: VideoFormat,
+  { width, height, hdr }: VideoFormat,
 ): Promise<Uint8Array[]> {
-  const encoders = wanted.map((codec) => ENCODERS[codec]({ width, height, fps }))
+  if (hdr && wanted.some((codec) => codec !== "av1")) throw new Error("HDR videos are AV1")
+  const encoders = wanted.map((codec) => ENCODERS[codec]({ width, height, fps, hdr }))
   const formats = wanted.map((codec) => (codec === "av1" ? "yuv10" : "yuv8"))
-  const jobs = moments.map((moment) => ({ ...subject, width, height, moment, formats }))
+  // SVT-AV1 makes the last picture little more than a copy of the one before, which would stop the
+  // motion for a moment. So it gets that picture twice, and the second one is left out.
+  const jobs = [...moments, ...moments.slice(-1)].map((moment) => ({
+    ...subject,
+    hdr,
+    width,
+    height,
+    moment,
+    formats,
+  }))
   for await (const pictures of pool.sequence(jobs))
     encoders.forEach((encoder, i) => encoder.add(pictures[i]!))
-  return encoders.map((encoder) => mp4(encoder.finish()))
+  return encoders.map((encoder) => {
+    const video = encoder.finish()
+    return mp4({ ...video, samples: video.samples.slice(0, moments.length) })
+  })
 }
 
 /** Makes the opening of a wallpaper in every wanted video format. */
@@ -76,7 +97,11 @@ export async function makeWallpaper(
   wanted: readonly Codec[] = codecs,
   format: VideoFormat = ANY_SCREEN,
 ): Promise<Record<string, Uint8Array>[]> {
-  const picture = await webp(await paintStill(pool, subject), STILL.width, STILL.height)
+  const picture = await webp(
+    await paintStill(pool, { ...subject, hdr: format.hdr }),
+    STILL.width,
+    STILL.height,
+  )
   const intros = await makeOpenings(pool, subject, wanted, format)
   const loops = await videos(pool, subject, wanted, LOOP_FPS, loopMoments(), format)
   const [still, intro, loop] = filesOf(subject.scene)
