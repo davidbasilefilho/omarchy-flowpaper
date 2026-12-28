@@ -28,7 +28,7 @@ jobs:
     steps:
       # A pull request squashes into one commit whose message is its title, and only dev is released.
       - name: Check the title and the branches
-        uses: davidbasilefilho/worker-app/check-pull-request@44c4ccc6c900217279a1d56ca27a03b53875ba20 # v0.4.0
+        uses: davidbasilefilho/worker-app/check-pull-request@b5b581d481a813c2d3037e9bac5df3eef88271b0 # v0.4.1
         with:
           source-branch: dev
 

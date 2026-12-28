@@ -69,7 +69,7 @@ After npm has the package, the [`release`](https://github.com/davidbasilefilho/w
 
 After a release, `reconcile.yml` merges `main` back into `dev` with the [`squash-reconcile`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/squash-reconcile.md) action of Worker App, which keeps the next release free of conflicts. After a push to `dev`, it also updates the open pull requests that hold work already squashed.
 
-It pushes as a GitHub App, `davidbasilefilho-squash-reconcile`, because `dev` takes no other push. The App's credentials are in the `reconcile` environment, which only `main` and `dev` can use, and the App is on the bypass list of the `dev` ruleset. The [setup guide](https://github.com/davidbasilefilho/worker-app/blob/main/docs/setup.md) has every step.
+It pushes as a GitHub App, `worker-app-code`, because `dev` takes no other push. The App's credentials are in the `reconcile` environment, which only `main` and `dev` can use, and the App is on the bypass list of the `dev` ruleset. The [setup guide](https://github.com/davidbasilefilho/worker-app/blob/main/docs/setup.md) has every step.
 
 ### Settings
 
