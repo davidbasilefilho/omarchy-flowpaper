@@ -433,14 +433,13 @@ const canyon: Scene = [
   },
   {
     points: [
-      [1.95, -0.35],
-      [1.62, 0],
-      [1.47, 0.22],
-      [1.36, 0.45],
-      [1.2, 0.66],
-      [1.06, 0.84],
-      [1.0, 1.05],
-      [1.0, 1.35],
+      [2.04, -0.35],
+      [1.71, 0],
+      [1.5, 0.25],
+      [1.32, 0.5],
+      [1.18, 0.75],
+      [1.1, 1],
+      [1.08, 1.35],
     ],
     side: RIGHT,
   },
@@ -599,103 +598,25 @@ const petals: Scene = [
   },
 ]
 
-/** Long slopes that roll down from one side, with a strip of sky above them. */
-const slopes: Scene = [
-  {
-    points: [
-      [-0.6, -1.5],
-      [0.4, -0.5],
-      [0.8, -0.05],
-      [1.12, 0.08],
-      [1.45, 0.12],
-      [1.8, 0.22],
-      [2.4, 0.3],
-    ],
-    side: BELOW,
-  },
-  {
-    points: [
-      [-0.7, -1.3],
-      [0.1, -0.42],
-      [0.4, -0.1],
-      [0.64, 0.1],
-      [0.88, 0.18],
-      [1.13, 0.23],
-      [1.38, 0.33],
-      [1.62, 0.4],
-      [1.9, 0.44],
-      [2.4, 0.58],
-    ],
-    side: BELOW,
-  },
-  {
-    points: [
-      [-0.7, -1.3],
-      [-0.1, -0.42],
-      [0.2, -0.12],
-      [0.46, 0.06],
-      [0.7, 0.22],
-      [0.95, 0.32],
-      [1.18, 0.44],
-      [1.42, 0.56],
-      [1.68, 0.62],
-      [1.95, 0.7],
-      [2.4, 0.86],
-    ],
-    side: BELOW,
-  },
-  {
-    points: [
-      [-0.4, -0.24],
-      [0, -0.03],
-      [0.3, 0.13],
-      [0.56, 0.32],
-      [0.82, 0.44],
-      [1.06, 0.58],
-      [1.3, 0.74],
-      [1.56, 0.83],
-      [1.88, 0.92],
-      [2.4, 1.12],
-    ],
-    side: BELOW,
-  },
-  {
-    points: [
-      [-0.4, 0.08],
-      [0, 0.2],
-      [0.3, 0.34],
-      [0.57, 0.54],
-      [0.86, 0.68],
-      [1.14, 0.86],
-      [1.44, 0.98],
-      [1.8, 1.12],
-      [2.2, 1.35],
-    ],
-    side: BELOW,
-  },
-  {
-    points: [
-      [-0.4, 0.38],
-      [0, 0.48],
-      [0.3, 0.6],
-      [0.56, 0.79],
-      [0.82, 0.94],
-      [1.08, 1.14],
-      [1.3, 1.4],
-    ],
-    side: BELOW,
-  },
-  {
-    points: [
-      [-0.4, 0.7],
-      [0, 0.78],
-      [0.26, 0.89],
-      [0.5, 1.07],
-      [0.72, 1.4],
-    ],
-    side: BELOW,
-  },
-]
+/** The middle of the circle that the highest slope follows, up in the sky. */
+const HILL: Point = [2.2, -1.75]
+
+/** One slope: a single arc, steep on the left and almost level on the right. */
+function slope(down: number): Shape {
+  const radius = 1.95 + down
+  // Farther down the middle moves left, so that the slopes spread out as they come down.
+  const middle = HILL[0] - down * 0.25
+  const arc = Array.from({ length: 9 }, (_, i): Point => {
+    const angle = Math.PI * (0.9 - (i / 8) * 0.5)
+    return [middle + Math.cos(angle) * radius, HILL[1] + Math.sin(angle) * radius]
+  })
+  // It goes on straight above the picture, so that its end does not show while it comes in.
+  const start = beyond(arc[1]!, arc[0]!).at(-1)!
+  return { points: [start, ...arc], side: BELOW }
+}
+
+/** Long slopes that come down from one side, with a strip of sky above them. */
+const slopes: Scene = [0, 0.21, 0.42, 0.63, 0.85, 1.07, 1.3].map(slope)
 
 /** A wave that climbs across the picture and folds over itself. */
 const wave: Scene = [
