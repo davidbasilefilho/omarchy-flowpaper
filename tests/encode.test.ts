@@ -8,19 +8,21 @@ import { type Codec, codecs } from "../src/paint/catalog"
 import { av1Encoder, hasAv1Encoder } from "../src/paint/encode/av1"
 import { webp } from "../src/paint/encode/image"
 import { mp4 } from "../src/paint/encode/mp4"
+import { hasVaapiEncoder, vaapiEncoder } from "../src/paint/encode/vaapi"
 import { hasVp9Encoder, vp9Encoder } from "../src/paint/encode/vp9"
 import { pq, toEightBits, toPq, yuv10 } from "../src/paint/pixels"
 import { write } from "./canvas"
 
-const WIDTH = 256
-const HEIGHT = 144
+// Graphics cards refuse a smaller picture.
+const WIDTH = 320
+const HEIGHT = 176
 const FRAMES = 24
 
 /** A gradient that slides to the right. */
 const picture = (frame: number) => {
   const pixels = new Float32Array(WIDTH * HEIGHT * 3)
   for (let i = 0; i < WIDTH * HEIGHT; i++)
-    pixels.set([((i % WIDTH) + frame) * 0.8, 90, 160 - (i % WIDTH) * 0.5], i * 3)
+    pixels.set([((i % WIDTH) + frame) * 0.7, 90, 160 - (i % WIDTH) * 0.4], i * 3)
   return pixels
 }
 
@@ -29,8 +31,10 @@ const converted = (frame: number, depth: 8 | 10, hdr = false) => {
   return depth === 10 ? samples : toEightBits(samples, WIDTH)
 }
 
-const encode = (codec: Codec, hdr = false) => {
-  const encoder = (codec === "av1" ? av1Encoder : vp9Encoder)({
+const ENCODERS = { av1: av1Encoder, vp9: vp9Encoder }
+
+const encode = (codec: Codec, hdr = false, start: typeof av1Encoder = ENCODERS[codec]) => {
+  const encoder = start({
     width: WIDTH,
     height: HEIGHT,
     fps: 30,
@@ -49,25 +53,30 @@ const available: Record<Codec, boolean> = {
 const canDecode = required || (Bun.which("ffmpeg") !== null && Bun.which("ffprobe") !== null)
 
 const videos = [
-  ...codecs.map((codec) => ({ codec, hdr: false })),
-  { codec: "av1", hdr: true },
+  ...codecs.map((codec) => ({ codec, hdr: false, card: false })),
+  { codec: "av1", hdr: true, card: false },
+  // CI has no graphics card, so these run only on a computer with one.
+  { codec: "av1", hdr: false, card: true },
+  { codec: "av1", hdr: true, card: true },
 ] as const
 
-for (const { codec, hdr } of videos) {
-  const name = hdr ? `${codec} in HDR` : codec
-  test.skipIf(!available[codec])(`${name} gives one sample per picture`, () => {
-    const { samples } = encode(codec, hdr)
+for (const { codec, hdr, card } of videos) {
+  const name = `${codec}${hdr ? " in HDR" : ""}${card ? " on the graphics card" : ""}`
+  const start = card ? vaapiEncoder : ENCODERS[codec]
+  const here = card ? hasVaapiEncoder() : available[codec]
+  test.skipIf(!here)(`${name} gives one sample per picture`, () => {
+    const { samples } = encode(codec, hdr, start)
     expect(samples).toHaveLength(FRAMES)
     for (const sample of samples) expect(sample.length).toBeGreaterThan(0)
   })
 
-  test.skipIf(!available[codec] || !canDecode)(
+  test.skipIf(!here || !canDecode)(
     `${name} plays back what went in`,
     async () => {
       const folder = await mkdtemp(join(tmpdir(), "flowpaper-"))
       const file = join(folder, "video.mp4")
       try {
-        await Bun.write(file, mp4(encode(codec, hdr)))
+        await Bun.write(file, mp4(encode(codec, hdr, start)))
         const probe = Bun.spawnSync([
           "ffprobe",
           "-v",

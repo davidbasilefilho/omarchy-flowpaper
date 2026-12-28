@@ -14,7 +14,7 @@ You need Omarchy on an x64 computer.
 npx omarchy-flowpaper install
 ```
 
-`bunx omarchy-flowpaper install` does the same. It downloads the wallpapers of the theme you are using, about 45 MB. Pick one in Omarchy's background menu.
+`bunx omarchy-flowpaper install` does the same. It paints the wallpapers of the theme you are using on your computer, for the size and the rate of your screen, and nothing is downloaded but the colors of the theme. First come the still pictures, in a few seconds, so you can pick one in Omarchy's background menu at once. The videos follow in the background. If yours does not move yet, pick it again later. The wallpapers you already have stay until the new ones are ready.
 
 If you have neither, download the package from the [latest release](https://github.com/davidbasilefilho/omarchy-flowpaper/releases/latest), extract it and run `package/dist/omarchy-flowpaper`.
 
@@ -23,12 +23,13 @@ If you have neither, download the package from the [latest release](https://gith
 ```sh
 npx omarchy-flowpaper install --all                      # every installed theme
 npx omarchy-flowpaper install nord --style folds,curves  # some styles of one theme
+npx omarchy-flowpaper install --wait                     # paint in the terminal and show the progress
 npx omarchy-flowpaper remove --all                       # delete everything it installed
 npx omarchy-flowpaper list                               # the themes and the styles
 npx omarchy-flowpaper --help                             # every option
 ```
 
-The files go to `~/.config/omarchy/backgrounds/<theme>/`, with names that start with `flowpaper-`. `remove` deletes only those. Each wallpaper takes about 4 MB.
+The files go to `~/.config/omarchy/backgrounds/<theme>/`, with names that start with `flowpaper-`. `remove` deletes only those. Each wallpaper takes about 3 to 10 MB on a 1080p screen.
 
 The styles are `bloom`, `canopy`, `canyon`, `curves`, `folds`, `petals`, `ribbon`, `river`, `slopes`, `wave` and `weave`.
 
@@ -36,15 +37,21 @@ To update, run `npx omarchy-flowpaper@latest install --all`.
 
 ### Your own themes
 
-The command is the same for a theme that you made, installed or changed. Its colors exist only on your computer, so the wallpapers are painted there, from the theme's `colors.toml`. That takes a few minutes and uses up to half of the processor. Add `--style` to paint only the ones you want.
+The command is the same for a theme that you made, installed or changed. Its wallpapers get their colors from the theme's `colors.toml`. Add `--style` to paint only the ones you want.
 
-### Fast screens
+### On your computer
 
-The openings you download have 60 pictures per second. If your screen is faster, `install` paints them again on your computer, one for each time the screen refreshes, so they move as smoothly as the rest of your desktop. This needs the package `svt-av1`, which Omarchy has. It happens in the background after the command ends, on up to half of your processor, and gives way to everything else you run. Each opening is painted once and kept in `~/.cache/omarchy-flowpaper/`. Add `--no-paint` to keep the ones you downloaded.
+Painting uses up to half of your processor and gives way to everything else you run. The videos are encoded by your graphics card if it can encode AV1, and otherwise by the processor, which looks as good and takes longer. That needs the package `svt-av1`, which Omarchy has. If the card fails, the processor takes over by itself. Each wallpaper is painted once and kept in `~/.cache/omarchy-flowpaper/`.
+
+The opening has one picture for each time your screen refreshes, so it moves as smoothly as the rest of your desktop. If you change your screen, run `install` again.
+
+This was tested on an AMD card. Intel cards use the same way (VA-API), but nobody has tried one yet.
+
+**NVIDIA, experimental:** `--nvenc` encodes on an NVIDIA card. It was never tested on one, so it is off unless you ask for it, and without it an NVIDIA computer uses the processor. If a wallpaper looks wrong, run `install` again without `--nvenc`.
 
 ### HDR
 
-If your screen is in HDR mode, `install` paints the wallpapers again for it, in the same way and also in the background. They have the full colors of the theme, stronger than an ordinary screen can show, and light along the edges. White is as bright as you set it for your windows in Hyprland (`sdr_max_luminance`), and nothing is brighter than your screen (`max_luminance`). If you turn HDR on or off, run `install` again.
+If your screen is in HDR mode, `install` paints the wallpapers for it. They have the full colors of the theme, stronger than an ordinary screen can show, and light along the edges. White is as bright as you set it for your windows in Hyprland (`sdr_max_luminance`), and nothing is brighter than your screen (`max_luminance`). If you turn HDR on or off, run `install` again.
 
 This needs a graphics card that plays AV1, and a version of [OWE](https://github.com/omacom/owe), which plays Omarchy's wallpapers, that shows HDR. Omarchy does not have one yet. Until then you get the same wallpapers as on any other screen.
 
@@ -54,7 +61,7 @@ The videos come in two formats, AV1 and VP9. AV1 looks a little better. The prog
 
 ## How it works
 
-The wallpapers are painted by code, in TypeScript on [Bun](https://bun.com), and encoded with SVT-AV1 and libvpx. GitHub Actions does that and keeps the files in a [release](https://github.com/davidbasilefilho/omarchy-flowpaper/releases), so your computer downloads them. What fast and HDR screens show better and the wallpapers of your own themes are painted on your computer, with the same code.
+The wallpapers are painted by code, in TypeScript on [Bun](https://bun.com), and encoded by your graphics card, SVT-AV1 or libvpx. All of it happens on your computer.
 
 To keep the style when the theme changes, `install` adds a small systemd unit, `omarchy-flowpaper-layout.path`, to your user. `remove --all` takes it away.
 

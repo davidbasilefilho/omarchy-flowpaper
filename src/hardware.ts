@@ -1,49 +1,31 @@
 import { dlopen, ptr } from "bun:ffi"
-import { closeSync, openSync, readdirSync } from "node:fs"
 import { availableParallelism, constants, setPriority } from "node:os"
 
 import { type Codec, codecs } from "./paint/catalog"
+import { graphicsCards, openCard } from "./paint/encode/va"
 import { ANY_SCREEN, type VideoFormat } from "./paint/wallpaper"
 
 /** `VAProfileVP9Profile0` and `VAProfileAV1Profile0` in va.h. */
 const PROFILES: Record<Codec, number> = { vp9: 19, av1: 32 }
-const DEVICES = "/dev/dri"
 
 /** The formats that one graphics card decodes, as its driver reports them through VA-API. */
 function profiles(device: string): Int32Array {
-  const file = openSync(device, "r+")
+  const card = openCard(device)
+  const { va, display } = card
   try {
-    const drm = dlopen("libva-drm.so.2", {
-      vaGetDisplayDRM: { args: ["i32"], returns: "ptr" },
-    }).symbols
-    const va = dlopen("libva.so.2", {
-      vaSetInfoCallback: { args: ["ptr", "ptr", "ptr"], returns: "ptr" },
-      vaInitialize: { args: ["ptr", "ptr", "ptr"], returns: "i32" },
-      vaMaxNumProfiles: { args: ["ptr"], returns: "i32" },
-      vaQueryConfigProfiles: { args: ["ptr", "ptr", "ptr"], returns: "i32" },
-      vaTerminate: { args: ["ptr"], returns: "i32" },
-    }).symbols
-    const display = drm.vaGetDisplayDRM(file)
-    if (!display) return new Int32Array(0)
-    va.vaSetInfoCallback(display, null, null)
-    const version = new Int32Array(2)
-    if (va.vaInitialize(display, ptr(version), ptr(version, 4)) !== 0) return new Int32Array(0)
     const found = new Int32Array(va.vaMaxNumProfiles(display))
     const count = new Int32Array(1)
     const status = va.vaQueryConfigProfiles(display, ptr(found), ptr(count))
-    va.vaTerminate(display)
     return status === 0 ? found.slice(0, count[0]) : new Int32Array(0)
   } finally {
-    closeSync(file)
+    card.close()
   }
 }
 
 /** Whether a graphics card in this computer decodes the format, so playing it costs next to nothing. */
 function decodesInHardware(codec: Codec): boolean {
   try {
-    return readdirSync(DEVICES)
-      .filter((name) => name.startsWith("renderD"))
-      .some((name) => profiles(`${DEVICES}/${name}`).includes(PROFILES[codec]))
+    return graphicsCards().some((device) => profiles(device).includes(PROFILES[codec]))
   } catch {
     return false
   }
@@ -93,11 +75,12 @@ export async function showsHdr(): Promise<boolean> {
 /** More pictures per second than this ask too much of many graphics cards. */
 const FASTEST = 240
 
+const sizeOf = (height: number) => ({ width: (height / 9) * 16, height })
+
 /**
  * The video that suits every screen. The opening has one picture for each time the fastest screen
  * refreshes, or for every second time when that is too fast, so that it moves evenly. The size
- * fills the largest screen, up to what Omarchy shows. Without a screen to look at, it is the video
- * that people download.
+ * fills the largest screen, up to what Omarchy shows. The still can be larger.
  */
 export function videoFormat(all: Screen[], hdr = false): VideoFormat {
   if (all.length === 0) return ANY_SCREEN
@@ -107,8 +90,13 @@ export function videoFormat(all: Screen[], hdr = false): VideoFormat {
     ...all.map(({ width, height }) => Math.max(height, (width * 9) / 16)),
   )
   // The painter works in cells of 8 pixels, and 72 lines of a 16:9 picture keep both sides whole.
-  const height = Math.min(1440, Math.ceil(needed / 72) * 72)
-  return { width: (height / 9) * 16, height, introFps: rate / Math.ceil(rate / FASTEST), hdr }
+  const whole = Math.ceil(needed / 72) * 72
+  return {
+    ...sizeOf(Math.min(1440, whole)),
+    still: sizeOf(Math.min(2160, whole)),
+    introFps: rate / Math.ceil(rate / FASTEST),
+    hdr,
+  }
 }
 
 /** How many processor cores painting may keep busy: half of them, and never more than eight. */

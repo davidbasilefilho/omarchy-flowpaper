@@ -1,6 +1,6 @@
 {
   "name": "omarchy-flowpaper",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Animated wallpapers for every Omarchy theme.",
   "keywords": [
     "animated-wallpaper",
@@ -42,7 +42,7 @@
   "type": "module",
   "scripts": {
     "build": "mise run build",
-    "dev": "WALLPAPERS_TAG=$(bun scripts/wallpapers-tag.ts) bun src/cli.ts",
+    "dev": "PAINTER_VERSION=$(bun scripts/painter-version.ts) bun src/cli.ts",
     "prepare": "bun scripts/prepare.ts",
     "test": "mise run test",
     "verify": "mise run verify"

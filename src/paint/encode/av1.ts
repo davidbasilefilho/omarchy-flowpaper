@@ -92,9 +92,10 @@ export function av1Encoder(format: VideoFormat): VideoEncoder {
     ["fps-num", fps],
     ["fps-denom", 1],
     ["input-depth", 10],
-    ["preset", 9],
-    // Flat colors show every flaw. A lower number makes the file much larger, and the worst picture is no better.
-    ["crf", 12],
+    // The faster presets leave blocks along the soft edges, which jump from one picture to the next.
+    // No quality makes up for that, and this preset needs fewer bits.
+    ["preset", 5],
+    ["crf", 8],
     ["enable-variance-boost", 1],
     // The pictures have no noise to filter out over time.
     ["enable-tf", 0],
