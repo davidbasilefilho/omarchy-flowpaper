@@ -10,17 +10,16 @@ mise run verify            # type-check, lint, format check and tests
 mise run build             # compile to dist/omarchy-flowpaper
 ```
 
-The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit hook runs them on what you commit. Before you push, also run the tests of what you changed, for example `bun test tests/download.test.ts`. The pull request runs all of them. Everything exported needs a JSDoc comment.
+The checks are Bun's own: `bun check`, `bun lint` and `bun fmt`. A pre-commit hook runs them on what you commit. Before you push, also run the tests of what you changed, for example `bun test tests/encode.test.ts`. The pull request runs all of them. Everything exported needs a JSDoc comment.
 
 ## Where things are
 
-The program downloads finished wallpapers. The code that paints them is in `src/paint/`, and runs on GitHub. The program also has it built in, for three things: the openings on screens faster than 60 Hz, everything on screens in HDR mode, and the themes that a person made, whose colors are arranged by `arrange` in `themes.ts` instead of by hand.
+Everything is painted on the person's computer, by the code in `src/paint/`. CI paints no wallpaper: it only tests the code and publishes the program. The colors of the themes that a person made are arranged by `arrange` in `themes.ts` instead of by hand.
 
 | Path                     | What it does                                                |
 | ------------------------ | ----------------------------------------------------------- |
 | `src/cli.ts`             | The commands                                                |
-| `src/download.ts`        | Downloads the wallpapers of a theme                         |
-| `src/painting.ts`        | Paints on the person's computer                             |
+| `src/painting.ts`        | Paints the themes, and chooses what encodes them            |
 | `src/cache.ts`           | Keeps what was painted there                                |
 | `src/layout.ts`          | Keeps the style when the theme changes                      |
 | `src/hardware.ts`        | What the graphics card plays, the screens and the processor |
@@ -38,13 +37,19 @@ To add a theme, add its name to `catalog.ts` and its design to `themes.ts`. To a
 
 ## Painting
 
-`bun scripts/paint.ts nord painted curves` paints one wallpaper into the folder `painted`, as the archives that the program downloads. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all eleven.
+`bun scripts/paint.ts nord painted curves` paints one wallpaper on the processor into the folder `painted`, in both video formats. It needs SVT-AV1 4 and libvpx 1.17, which Arch Linux has. Without a style it paints all eleven.
 
-HDR is painted only on the person's computer. `style` leaves the colors as bright as the theme has them, `scenes.ts` adds light along the edges, and `pixels.ts` writes BT.2020 with the PQ curve, with white at 203 cd/m². The player moves white to where the person has it. `owe status` reports that as `hdr_white`, which is also how the program knows that the player shows HDR.
+`install` paints the missing stills first and then starts itself again with `--wait`, as a unit of systemd, which makes the videos. `mise run update` and the compiled program do the same.
 
-On a push to `dev` or `main`, `wallpapers.yml` paints everything, one job per theme, and puts the archives in a release named after the content of `src/paint/`, such as `wallpapers-1a2b3c4d5e6f`. If that release exists, it paints nothing. The program has the name of its release built in, so keep the old ones: earlier versions still download from them.
+Three encoders make AV1, all called through `bun:ffi`: `vaapi.ts` on the graphics card, `av1.ts` (SVT-AV1) on the processor, and `nvenc.ts` on an NVIDIA card, only with `--nvenc`. `painting.ts` tries the card first and goes on with the processor when it fails. `nvenc.ts` has only run against a stand-in for the library that checked each struct with NVIDIA's header. Whoever has such a card: please say how it looks.
 
-`bun run dev install` downloads from the release of the `src/paint/` you have committed, so it answers 404 until that release exists.
+The quality was chosen by comparing the decoded video with the painted pictures. Flat colors show blocks and trembling that a film would hide, so look at a result with its contrast raised before you change the preset or the quality.
+
+For HDR, `style` leaves the colors as bright as the theme has them, `scenes.ts` adds light along the edges, and `pixels.ts` writes BT.2020 with the PQ curve, with white at 203 cd/m². The player moves white to where the person has it. `owe status` reports that as `hdr_white`, which is also how the program knows that the player shows HDR.
+
+The program has the version of its painter built in, a name made from the content of `src/paint/`. The cache is kept under that name, so an update paints again only when that code has changed. In `bun run dev install` it is the `src/paint/` you have committed, so commit a change there before you try it, or delete the cache.
+
+Versions up to 0.1.1 download their wallpapers from the releases named `wallpapers-…`. Never delete those. No new ones are made.
 
 ## Branches and versions
 
@@ -52,7 +57,7 @@ Pull requests go to `dev`, and `dev` goes to `main`. Both merge by squash, so a 
 
 Branches are named `release/<version>/<type>/<change>`, and the one that sets the version is `release/<version>/version`. Versions stay at `0.Y.Z`. The version on `dev` must be higher than the one on `main`: `mise run bump:minor` or `mise run bump:patch` sets it.
 
-Every new version updates the wallpapers of all the themes that Omarchy ships, which happens by itself in the release, and those of the computer it was made on. After the release, run `mise run update` there. It installs the published version for every theme, with what its screen needs.
+After a release, run `mise run update` on the computer it was made on. It installs the published version for every theme, with what its screen needs.
 
 ## Publishing
 
@@ -75,4 +80,4 @@ It pushes as a GitHub App, `worker-app-code`, because `dev` takes no other push.
 
 The merge settings and the rulesets are in `.github/settings.json`. After a push to `main`, and once a week, `settings.yml` compares them with GitHub through the [`apply-settings`](https://github.com/davidbasilefilho/worker-app/blob/main/docs/apply-settings.md) action of Worker App and shows each difference in the summary of the run. Nothing changes until the run is approved in the `settings` environment. Change the file, not the settings on GitHub.
 
-A tag of a release, of the program or of the wallpapers, can be created but not moved or deleted.
+The tag of a release, also of the old `wallpapers-…` ones, can be created but not moved or deleted.

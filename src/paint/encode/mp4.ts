@@ -1,4 +1,4 @@
-import { BT2020_COLORS, type EncodedVideo, HDR_LIGHT } from "./native"
+import { BT2020_COLORS, type EncodedVideo, HDR_LIGHT, type VideoFormat } from "./native"
 
 type Part = Uint8Array | number[]
 
@@ -62,7 +62,7 @@ const withoutDelimiters = (sample: Uint8Array) =>
   )
 
 /** `av1C`: what a decoder has to know before the first picture. */
-function av1Configuration(first: Uint8Array): Uint8Array {
+function av1Configuration(first: Uint8Array, { width, height }: VideoFormat): Uint8Array {
   const sequence = obus(first).find((unit) => unit.type === OBU_SEQUENCE_HEADER)
   if (!sequence) throw new Error("AV1: the first picture has no sequence header")
   let bit = 0
@@ -75,9 +75,15 @@ function av1Configuration(first: Uint8Array): Uint8Array {
   const profile = take(3)
   const [, reduced, timing] = [take(1), take(1), take(1)]
   if (profile !== 0 || reduced || timing) throw new Error("AV1: an unexpected sequence header")
-  take(1 + 5 + 12)
+  const delay = take(1)
+  take(5 + 12)
   const level = take(5)
   const tier = level > 7 ? take(1) : 0
+  if (delay && take(1)) take(4)
+  const [across, down] = [take(4) + 1, take(4) + 1]
+  const size = `${take(across) + 1}x${take(down) + 1}`
+  // Some graphics cards round the size up and leave lines without a picture.
+  if (size !== `${width}x${height}`) throw new Error(`AV1: ${size}, and not ${width}x${height}`)
   const [tenBit, chroma420] = [0x40, 0x0c]
   return box("av1C", [0x81, level, (tier << 7) | tenBit | chroma420, 0], sequence.whole)
 }
@@ -111,7 +117,7 @@ export function mp4({ codec, format, samples }: EncodedVideo): Uint8Array {
   const data = codec === "av1" ? samples.map(withoutDelimiters) : samples
   const count = data.length
   const milliseconds = Math.round((count * 1000) / fps)
-  const configuration = codec === "av1" ? av1Configuration(first) : vp9Configuration()
+  const configuration = codec === "av1" ? av1Configuration(first, format) : vp9Configuration()
 
   const entry = box(
     codec === "av1" ? "av01" : "vp09",

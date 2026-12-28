@@ -28,10 +28,16 @@ function bitmap(pixels: Uint8Array, width: number, height: number): Uint8Array {
   return out
 }
 
-/** Encodes 8-bit RGB pixels as WebP. */
+/**
+ * Encodes 8-bit RGB pixels as WebP. Without a quality it keeps every pixel: anything less removes
+ * the noise that hides the steps of a gradient.
+ */
 export const webp = (
   pixels: Uint8Array,
   width: number,
   height: number,
-  quality = 94,
-): Promise<Uint8Array> => new Bun.Image(bitmap(pixels, width, height)).webp({ quality }).bytes()
+  quality?: number,
+): Promise<Uint8Array> =>
+  new Bun.Image(bitmap(pixels, width, height))
+    .webp(quality === undefined ? { lossless: true } : { quality })
+    .bytes()

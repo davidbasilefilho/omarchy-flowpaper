@@ -22,17 +22,10 @@ jobs:
       contents: read
       pull-requests: read
 
-  wallpapers:
-    needs: validation
-    if: github.ref_protected
-    uses: ./.github/workflows/wallpapers.yml
-    permissions:
-      contents: write
-
   publish:
-    needs: wallpapers
-    # Written out because the jobs inside wallpapers.yml are skipped when nothing changed.
-    if: ${{ !cancelled() && needs.wallpapers.result == 'success' && github.ref_protected }}
+    needs: validation
+    # Written out because the jobs that only check pull requests are skipped.
+    if: ${{ !cancelled() && needs.validation.result == 'success' && github.ref_protected }}
     environment: npm-stable
     runs-on: ubuntu-latest
     timeout-minutes: 15
