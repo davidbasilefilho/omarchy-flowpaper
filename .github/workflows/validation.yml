@@ -72,8 +72,8 @@ jobs:
       - name: Compile
         run: mise run build
 
-  # The wallpapers are painted on Arch Linux, whose encoder libraries are newer than Ubuntu's. This
-  # job encodes and decodes real video, and paints one wallpaper the way wallpapers.yml does.
+  # Runs on Arch Linux, as Omarchy does, whose encoder libraries are newer than Ubuntu's. It encodes
+  # and decodes a few small test pictures. No wallpaper is painted here.
   encoders:
     runs-on: ubuntu-latest
     container: archlinux:latest
@@ -94,8 +94,3 @@ jobs:
           # Makes a missing encoder a failure instead of a skipped test.
           REQUIRE_ENCODERS: "1"
         run: bun test tests/encode.test.ts
-      - name: Paint a wallpaper
-        run: |
-          bun scripts/paint.ts nord painted curves
-          tar -xf painted/nord-av1.tar -C painted loops/flowpaper-curves.mp4
-          ffmpeg -v error -xerror -i painted/loops/flowpaper-curves.mp4 -f null -

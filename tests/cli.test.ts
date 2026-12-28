@@ -15,10 +15,10 @@ beforeEach(async () => {
 })
 afterEach(() => rm(home, { recursive: true }))
 
-/** Runs the program for another home, with no release to download from. */
+/** Runs the program for another home, with no version, so that it never gets as far as painting. */
 const run = (...args: string[]) =>
   $`${process.execPath} ${join(import.meta.dir, "../src/cli.ts")} ${args}`
-    .env({ ...process.env, HOME: home, WALLPAPERS_TAG: "" })
+    .env({ ...process.env, HOME: home, PAINTER_VERSION: "" })
     .nothrow()
     .quiet()
 
@@ -43,7 +43,12 @@ test("remove deletes nothing when the command asks for less than it would delete
   }
 })
 
-test("install --all fails when it installs nothing", async () => {
-  // Fails on an Omarchy desktop too, where there are themes but no release.
-  expect((await run("install", "--all", "--codec", "vp9")).exitCode).toBe(1)
+test("install paints nothing for a theme or a style that is not there", async () => {
+  for (const args of [
+    ["no-such-theme"],
+    ["nord", "--style", "no-such-style"],
+    ["nord", "--no-paint"],
+  ])
+    expect((await run("install", ...args)).exitCode, args.join(" ")).toBe(1)
+  expect(existsSync(wallpaperFolder("nord", home))).toBe(false)
 })

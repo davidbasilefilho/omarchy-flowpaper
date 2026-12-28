@@ -70,6 +70,3 @@ export const filesOf = (
   join("intros", `flowpaper-${name}.mp4`),
   join("loops", `flowpaper-${name}.mp4`),
 ]
-
-/** The archive that holds every wallpaper of a theme in one video format. */
-export const archiveOf = (theme: ThemeName, codec: Codec): string => `${theme}-${codec}.tar`

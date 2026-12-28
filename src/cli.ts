@@ -4,7 +4,6 @@ import { parseArgs } from "node:util"
 
 import { version } from "../package.json"
 import { cacheFolder, forgetOldPaintings } from "./cache"
-import { download, releaseUrl } from "./download"
 import { chooseCodec, screens, showsHdr, videoFormat } from "./hardware"
 import { forgetLayout, keepLayout } from "./layout"
 import {
@@ -16,40 +15,27 @@ import {
   wallpaperFolder,
   wallpaperThemes,
 } from "./omarchy"
-import {
-  archiveOf,
-  type Codec,
-  isTheme,
-  retiredNames,
-  type SceneName,
-  sceneNames,
-} from "./paint/catalog"
-import {
-  canImprove,
-  type Order,
-  PAINT_AGAIN,
-  paintAgain,
-  paintTheme,
-  startPainting,
-} from "./painting"
+import { type Codec, isTheme, retiredNames, type SceneName, sceneNames } from "./paint/catalog"
+import { type Order, paintStills, paintThemes, startPainting, whatIsMissing } from "./painting"
 
 const HELP = `Animated wallpapers for every Omarchy theme.
 
 Usage: omarchy-flowpaper <command> [theme...] [options]
 
 Commands:
-  install   Download wallpapers and put them where Omarchy finds them
+  install   Paint wallpapers for your screen and put them where Omarchy finds them
   remove    Delete the wallpapers this program installed
   list      Show the themes and the styles
 
-Without a theme, install and remove use the current one. The wallpapers of a theme
-of your own are painted on this computer, in its colors.
+Without a theme, install and remove use the current one. The wallpapers are painted
+on this computer, in the background. A theme of your own gets them in its colors.
 
 Options:
   --all             Install for every installed theme, or remove from every theme
   --style <names>   Install only these styles, separated by commas
   --codec <name>    av1 or vp9. The default is what your graphics card plays
-  --no-paint        Keep the downloaded files, on a faster or an HDR screen too
+  --wait            Paint in this terminal and show the progress, not in the background
+  --nvenc           Experimental: encode on an NVIDIA card. Never tested on one
   -h, --help        Show this help
   -v, --version     Show the version
 `
@@ -99,38 +85,31 @@ function pickCodec(value: string | undefined): Codec {
   throw new UsageError(`No codec "${value}". Use av1 or vp9.`)
 }
 
-async function install(themes: string[], order: Order, paint: boolean) {
-  const { styles, codec, format } = order
-  const downloaded: string[] = []
-  for (const theme of themes) {
-    const folder = wallpaperFolder(theme)
-    const colors = ownColors(theme)
-    if (colors) {
-      console.log(
-        `${theme} is a theme of your own, so its wallpapers are painted here. This takes a while.`,
-      )
-      await paintTheme(theme, await Bun.file(colors).text(), order)
-    } else if (isTheme(theme)) {
-      const url = `${releaseUrl()}/${archiveOf(theme, codec)}`
-      const bytes = await download(url, styles, folder)
-      console.log(`${theme}: ${styles.join(", ")} (${(bytes / 1e6).toFixed(1)} MB)`)
-      downloaded.push(theme)
-    }
-    await removeWallpapers(folder, retiredNames)
-  }
-  // The theme in use comes first.
-  downloaded.sort((a, b) => Number(b === currentTheme()) - Number(a === currentTheme()))
-  await forgetOldPaintings()
-  await keepLayout()
-  if (
-    paint &&
-    downloaded.length > 0 &&
-    canImprove(order) &&
-    (await startPainting(downloaded, order))
-  )
+/** Says what is being painted and for which screen. */
+function describe({ format }: Order): string {
+  const { width, height, introFps, hdr } = format
+  return `for your screen: ${width}x${height}, ${introFps} Hz${hdr ? ", HDR" : ""}`
+}
+
+async function install(themes: string[], order: Order, wait: boolean) {
+  const missing = whatIsMissing(order)
+  if (missing !== undefined) throw new UsageError(missing)
+  if (order.nvenc)
     console.log(
-      `${format.hdr ? "The wallpapers are being painted again in the background, in HDR and" : "The openings are being painted again in the background,"} for the ${format.introFps} Hz of your screen.`,
+      "--nvenc is experimental: it was never tested on an NVIDIA card. If a wallpaper looks wrong, run install again without it.",
     )
+  await forgetOldPaintings()
+  await paintStills(themes, order)
+  for (const theme of themes) await removeWallpapers(wallpaperFolder(theme), retiredNames)
+  await keepLayout()
+  if (!wait && (await startPainting(themes, order))) {
+    console.log(
+      `The wallpapers are being painted in the background, ${describe(order)}. Until one is ready, you see its still picture, or the version you had.\nPick one in Omarchy's background menu. If it does not move yet, pick it again later.`,
+    )
+    return
+  }
+  console.log(`Painting ${describe(order)}.`)
+  await paintThemes(themes, order)
   console.log("Done. Pick one in Omarchy's background menu.")
 }
 
@@ -148,9 +127,7 @@ function list() {
   const current = currentTheme()
   console.log(`Styles: ${sceneNames.join(", ")}\n\nThemes:`)
   for (const theme of installedThemes()) {
-    const notes = [theme === current && "current", ownColors(theme) && "painted here"].filter(
-      Boolean,
-    )
+    const notes = [theme === current && "current", ownColors(theme) && "your own"].filter(Boolean)
     console.log(`  ${theme}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`)
   }
 }
@@ -162,7 +139,8 @@ async function main(): Promise<void> {
       all: { type: "boolean", default: false },
       style: { type: "string" },
       codec: { type: "string" },
-      "no-paint": { type: "boolean", default: false },
+      wait: { type: "boolean", default: false },
+      nvenc: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
     },
@@ -172,13 +150,13 @@ async function main(): Promise<void> {
   else if (values.help || command === undefined) console.log(HELP)
   else if (command === "list") list()
   else if (command === "remove") {
-    if (values.style !== undefined || values.codec !== undefined || values["no-paint"])
+    if (values.style !== undefined || values.codec !== undefined || values.wait || values.nvenc)
       throw new UsageError(
-        "remove deletes every style. --style, --codec and --no-paint are for install.",
+        "remove deletes every style. --style, --codec, --wait and --nvenc are for install.",
       )
     // A theme can leave Omarchy after its wallpapers were installed, so this looks in all of them.
     await remove(pickThemes(named, values.all, wallpaperThemes))
-  } else if (command === "install" || command === PAINT_AGAIN) {
+  } else if (command === "install") {
     const themes = pickThemes(named, values.all, installedThemes)
     const codec = pickCodec(values.codec)
     const hdr = codec === "av1" && (await showsHdr())
@@ -186,10 +164,9 @@ async function main(): Promise<void> {
       styles: pickStyles(values.style),
       codec,
       format: videoFormat(await screens(), hdr),
+      nvenc: values.nvenc,
     }
-    if (command === PAINT_AGAIN) {
-      if (canImprove(order)) await paintAgain(themes, order)
-    } else await install(themes, order, !values["no-paint"])
+    await install(themes, order, values.wait)
   } else throw new UsageError(`No command "${command}". See --help.`)
 }
 
