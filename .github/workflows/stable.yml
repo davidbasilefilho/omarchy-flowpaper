@@ -77,6 +77,6 @@ jobs:
           name: npm-package
           path: dist
       - name: Tag and release
-        uses: davidbasilefilho/worker-app/release@fde45190a9b501d9d9c4b93f72043a6f34bb846d # v0.3.0
+        uses: davidbasilefilho/worker-app/release@44c4ccc6c900217279a1d56ca27a03b53875ba20 # v0.4.0
         with:
           files: dist/omarchy-flowpaper-*.tgz
