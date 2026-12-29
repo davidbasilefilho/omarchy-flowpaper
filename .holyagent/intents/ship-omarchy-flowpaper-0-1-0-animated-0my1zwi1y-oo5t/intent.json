@@ -1,0 +1,79 @@
+{
+  "id": "intent-0my1zwi1y-oo5t",
+  "slug": "ship-omarchy-flowpaper-0-1-0-animated",
+  "objective": "Ship omarchy-flowpaper 0.1.0: animated wallpapers (a still, an opening and a smooth loop) for every Omarchy theme and for the user's own themes, painted in TypeScript on Bun, installed with npx or bunx.",
+  "requirements": [
+    "Style: abstract sheets inspired by the original Ristretto wallpaper (Color Curves) and by macOS wallpapers since Monterey, in layout only: no Liquid Glass tubes or glass. The same movement and the same opening in every style. No mirrored variants.",
+    "Shadows stay, faint (SHADOW = 0.045). Where sheets cross, the one below shows through as in the original, in every style. The curves style fills the left side too.",
+    "Rendering happens on the user's computer with a cache, at the refresh rate of the screen; CI only does work that makes that lighter. AV1 first, VP9 where the machine cannot decode AV1.",
+    "Switching the Omarchy theme keeps the flowpaper layout that was in use.",
+    "Every new version updates all default Omarchy themes and those installed on the machine that runs it. Custom user themes work.",
+    "No system ffmpeg in the product (tests may use one). Bun 1.5 through mise, hk hooks, bun check, lint and fmt, JSDoc on what is public, Bun AOT, npm through trusted publishing, CI on linux x64 only, pipeline like holyagent's without its PR environment and tag. npx and bunx come first in the README. Apache 2.0.",
+    "Merging to dev and to main is authorized when CI is green. Never force-push, never delete branches, never edit /usr/share/omarchy.",
+    "Development does not switch the desktop's wallpaper, play openings on the screen or leave long renders running."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "0.1.0 is released on npm (latest) and GitHub (PRs #1 to #5) and installed for all 24 themes. The secrets of the reconcile environment are in place and Reconcile passes on dev (run 52006296830). The HDR patch of OWE and the HDR wallpapers go on in a new Intent.",
+  "ship": "0.1.0",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "The wallpapers are too light: darken them",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Everything is consistent",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "A hillclimb makes it better and lighter",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Changing the theme keeps the flowpaper layout that was in use",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "Rendering happens on the user's computer and not in CI",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "A hillclimb on the time and the weight of rendering",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "The opening and the loop differ far too much in strength: at the start of the loop the movement drops too low. Raise the loop and make both consistent, without being too strong",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 7,
+    "assumptions": [
+      "'Too light' was found in bloom and then in curves in Nord on 2026-12-24, after the sheets became see-through; it may be general, so judge every dark theme and every style.",
+      "This record was first written on 2026-12-24; what is before that date was rebuilt from the repository.",
+      "HDR: OWE, the player of Omarchy, draws on an 8-bit surface without color management, so HDR videos would gain nothing. A fork of OWE kept in sync automatically is an idea for after 0.1.0, not decided.",
+      "Decided on 2026-12-25 for c1: the version with the same colors, a little darker, for every dark theme."
+    ],
+    "baseline": {
+      "summary": "Old painter at e2767f6: loop drift 0.03 in 16 s (6 px/s at 1080p after an opening of hundreds), 293 s per wallpaper in CI with the code of dev, sheets nearly white in dark themes, no local painting and no layout keeping.",
+      "evidence": "Dev run 51711670638",
+      "revision": 2,
+      "at": "2026-12-25T16:18:03.236Z"
+    }
+  },
+  "createdAt": "2026-12-24T20:09:38.662Z"
+}

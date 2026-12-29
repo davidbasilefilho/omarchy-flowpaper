@@ -1,0 +1,58 @@
+{
+  "id": "intent-0my7qfcb7-mn0d",
+  "slug": "omarchy-flowpaper-0-1-2-wallpapers",
+  "objective": "omarchy-flowpaper 0.1.2: wallpapers without visible compression defects, painted and encoded only on the person's computer, with the AV1 encoder of the graphics card where it is good enough, published on npm as latest.",
+  "requirements": [
+    "Only this work belongs to 0.1.2; other improvements come later. 0.1.2 is published once CI is green.",
+    "All painting happens on the person's computer, with no exception for work in CI. This corrects the exception written in earlier Intents.",
+    "A computer without the encoders gets a clear message, and nobody is left without a wallpaper while the painting goes on.",
+    "The product must not depend on the system's ffmpeg: call the encoder libraries by FFI. VA-API is the way for AMD and Intel. NVENC is wanted; there is no NVIDIA card to test, so it has to fall back without breaking anything and be reported as untested, or wait for the next version if it would delay this one.",
+    "Never delete a wallpapers-* release: older versions download from them. Correct README and docs/development.md, and make docs/wallpapers.webp again. If a required check changes name, .github/settings.json changes with it.",
+    "Pull requests go to dev by squash, then dev to main, with CI green. Never force-push. Delete nothing (branches, tags, releases) without approval.",
+    "The faint shadow, the colors darkened in SDR, HDR without darkening, and the theme and style in use stay as they are.",
+    "The slopes are compared before and after, and the size and the painting time are reported.",
+    "The right green layer of canyon becomes one continuous curve that agrees with the brown one. The other layers of canyon stay as they were.",
+    "NVENC enters as experimental: off by default, switched on by --nvenc, falls back to the processor with a warning, and README, --help and the message of install say that it is experimental and was not tested on an NVIDIA card."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "All criteria met: every style measured on the card within about one 8-bit step, CI paints nothing, VA-API with fallback to SVT-AV1 tested, slopes and canyon redrawn, 0.1.2 published and installed for all themes with every file checked (AV1, 1080p, HDR, opening at the rate of the screen).",
+  "ship": "0.1.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Smooth areas show no blocks or steps, shadows and edges are clean, and nothing trembles from one picture to the next, in SDR and in HDR, in the loop and in the opening, in every style",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "CI paints no wallpaper. install paints everything on the person's computer, at the size and the rate of its screen",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "install encodes AV1 with the encoder of the graphics card where there is one, beginning with AMD, and changes to SVT-AV1 by itself where there is none or it fails. The picture has to meet the first criterion; if the card cannot at any setting, that is a decision with numbers and pictures, not a silent change",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "In the slopes style each edge goes down in one long unbroken arc and the layers agree with each other, in the still, the opening and the loop, keeping the idea of long slopes that come down from one side under a strip of sky. The same fault is corrected in another style only where it appears",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "Version 0.1.2 is on main and on npm as latest, and installs for all themes",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 5,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-28T20:30:58.579Z"
+}

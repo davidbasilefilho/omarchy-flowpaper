@@ -1,0 +1,49 @@
+{
+  "id": "intent-0my7qx7lh-1pas",
+  "slug": "next-version-of-omarchy-flowpaper-the",
+  "objective": "Next version of omarchy-flowpaper: the program rewritten in Blood (blood-lang.org, anomalyco/blood) and H.265 as another video format, with every wallpaper looking and behaving as in 0.1.2",
+  "requirements": [
+    "Starts only after 0.1.2 is published. Both parts belong to the next version, because each would have delayed 0.1.2.",
+    "No H.264: it does not matter much.",
+    "All painting stays on the person's computer, none in CI, and the system's ffmpeg is never needed: encoder libraries are called directly.",
+    "NVENC stays experimental and off by default until somebody runs it on a real NVIDIA card.",
+    "Findings on Blood so far, to check again before starting: it is an early pre-alpha with no stability before 1.0; Linux x64, the only platform of this program, is its best supported one; its own TLS and cryptography are not audited, so theme downloads should go through OpenSSL or curl. It has packages for TOML, images and color. How it calls C libraries (SVT-AV1, libvpx, libva, NVENC) is not checked yet and decides whether the rewrite is possible.",
+    "H.265 findings: an AMD card reports H.265 encoding and decoding in 8 and 10 bits. Cards without AV1 get VP9 in 8 bits from the processor today, with no HDR. The mp4 writer needs the hvcC box, and the player has to be checked with it."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "The program is written in Blood instead of TypeScript on Bun, and does all that 0.1.2 does",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "install encodes H.265 in 10 bits on graphics cards that play and encode it but do not have AV1, through VA-API on AMD and Intel and through NVENC on NVIDIA, HDR included",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Wallpapers painted by the rewrite look the same as those of 0.1.2, in SDR and HDR, in the still, the opening and the loop",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Painting and encoding all themes takes no longer than in 0.1.2 on the same computer",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 4,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-28T20:44:52.277Z"
+}

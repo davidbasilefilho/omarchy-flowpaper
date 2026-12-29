@@ -1,0 +1,63 @@
+{
+  "id": "intent-0my63wlb7-c2do",
+  "slug": "wallpapers-of-omarchy-flowpaper-in-real",
+  "objective": "Wallpapers of omarchy-flowpaper in real HDR on screens in HDR mode, with nothing changed for SDR screens, and a player that shows them: the official OWE if it accepts the HDR pull request, else a fork.",
+  "requirements": [
+    "Order decided on 2026-12-26: first the wallpapers in HDR, then the fork of OWE in place of the official one if https://github.com/omacom/owe/pull/93 has not been accepted by then.",
+    "Style: abstract sheets inspired by the original Ristretto wallpaper (Color Curves) and by macOS wallpapers since Monterey, in layout only: no Liquid Glass tubes or glass. The same movement and the same opening in every style. No mirrored variants.",
+    "Shadows stay, faint (SHADOW = 0.045). Where sheets cross, the one below shows through as in the original, in every style. The curves style fills the left side too.",
+    "What was decided for 0.1.0 still holds: the same colors a little darker in every dark theme; everything consistent; loop and opening of similar strength, without being too strong. In HDR the darkening does not apply (see the HDR requirement).",
+    "All rendering happens on the user's computer with a cache, at the size and the refresh rate of the screen, and CI paints nothing. The earlier exception for work in CI is withdrawn (also in intent-0my1zwi1y-oo5t, closed). AV1 first, VP9 where the machine cannot decode AV1.",
+    "Switching the Omarchy theme keeps the flowpaper layout that was in use.",
+    "Every new version updates all default Omarchy themes and those installed on the machine that runs it. Custom user themes work.",
+    "No system ffmpeg in the product (tests may use one). Bun 1.5 through mise, hk hooks, bun check, lint and fmt, JSDoc on what is public, Bun AOT, npm through trusted publishing, CI on linux x64 only. npx and bunx come first in the README. Apache 2.0.",
+    "Merging to dev and to main of omarchy-flowpaper is authorized when CI is green. Never force-push, never delete branches, never edit /usr/share/omarchy.",
+    "Development does not switch the desktop's wallpaper, play openings on the screen or leave long renders running, and never runs a nested Hyprland in a session in use, because it can end that session.",
+    "Decided on 2026-12-27, on HDR: respect the options of the Hyprland configuration. HDR stays at the default, following that configuration, to be judged before any darkening. So the HDR version uses the theme colors without the darkening of 0.1.0, white is as bright as sdr_max_luminance says and nothing is above max_luminance. SDR keeps the darkening.",
+    "The player and the wallpapers are tried on a real desktop: keep the installed player at hand to go back to, and afterwards check that Hyprland, the bar and the wallpaper still respond."
+  ],
+  "revision": 5,
+  "state": "Open",
+  "status": "State on 2026-12-27. Paused. All code is pushed.\nDONE. HDR and the joined opening and loop are on dev (46fcc32, pull request 9) and in the npm prerelease 0.1.1-dev.2026-12-27.19-03-17.g46fcc32. Player: patched/main of davidbasilefilho/owe (6be6115) is OWE 0.2.24 with HDR, the Hyprland white and the joined intro (upstream PR 72). Nord canyon was painted in HDR with that prerelease in 12 s; its files are AV1, BT.2020 PQ, with the opening at the rate of the screen. It has not been seen on screen yet.\nNEXT. 1: judge the HDR brightness and the passage from opening to loop on nord canyon. 2: install the prerelease for all themes and paint the rest in HDR (24 themes, 11 styles, about 1 hour at 12 s each, about 1.6 GB). install paints in a background unit; install --all --no-paint, then paint-again --all --codec av1, paints in the foreground. Painting uses the processor only. Then check that Hyprland, the bar and the wallpaper respond. 3: after that, version 0.2.0 on release/0.2.0/version, then dev to main.\nOPEN. OWE PR 93 is open, mergeable, and waits for a maintainer to approve its CI. New OWE releases need the package built again (its build recipe is in no repository). The fork's updater publishes every pushed mine/* branch within about 10 minutes, so test OWE commits before pushing. Undo of the player: reinstall owe from the omarchy repository.",
+  "ship": "future",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "On a screen in HDR mode, light and color go beyond what the SDR wallpaper shows, with the same shapes, at the brightness the Hyprland configuration asks for",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "On an SDR screen, or with a player without HDR, the wallpapers look as in 0.1.0",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Still, opening and loop follow each other without a visible jump in brightness or color",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "The change from the opening to the loop is uniform: the wallpaper does not seem to stop there.",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "Disk use is optimized in every aspect, both reads and writes and space: the program, and the work on it, read and write less and take less space, with smaller builds, dist and artifacts, so that later iteration has no trouble.",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 5,
+    "assumptions": [
+      "0.2.0 is taken as the version for this work (dev was at 0.1.1, and a new feature suggests 0.2.0); not decided.",
+      "The pause between opening and loop had two causes, both addressed on 2026-12-27 and not yet judged on screen: OWE held the last picture for about 0.8 s and faded to the still before loading the loop (omacom/owe issue 62, pull request 72), and the painted motion slowed from about 700 to 15 thousandths of the height per second, most of it within one second."
+    ]
+  },
+  "createdAt": "2026-12-27T17:12:46.051Z"
+}
